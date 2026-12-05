@@ -80,6 +80,12 @@ def _moldura(moldura):
                         f'cy="{100 - 92 * math.cos(math.pi * i / 4):.1f}" r="5" fill="{"#B91C1C" if i % 2 else "#1D4ED8"}" '
                         'stroke="#FDE68A" stroke-width="1.5"/>' for i in range(8))
         return ('<circle cx="100" cy="100" r="92" fill="none" stroke="#C99720" stroke-width="10"/>' + joias)
+    if moldura == "obsidiana":
+        pontas = "".join(f'<path d="M-5 -88 L0 -100 L5 -88 Z" fill="#B08D57" transform="rotate({i * 30} 0 0)"/>'
+                         for i in range(12))
+        return (f'<g transform="translate(100 100)">{pontas}</g>'
+                '<circle cx="100" cy="100" r="91" fill="none" stroke="#1F1A17" stroke-width="10"/>'
+                '<circle cx="100" cy="100" r="91" fill="none" stroke="#B08D57" stroke-width="1.5"/>')
     return '<circle cx="100" cy="100" r="92" fill="none" stroke="#E6D5AC" stroke-width="5"/>'
 
 

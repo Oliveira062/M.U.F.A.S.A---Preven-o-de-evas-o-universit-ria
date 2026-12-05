@@ -51,6 +51,13 @@ CONQUISTAS = {
     "RUGIDO_CONSTANTE": ("Rugido constante", "Chegou a 8 semanas de ofensiva.", "chama"),
     "PLANEJADOR": ("Planejador", "Abriu “Minha semana” em 4 semanas diferentes.", "mapa"),
     "ALCATEIA": ("Alcateia", "Uma turma sua passou de 85% de entregas no prazo em um mês. Conquista de todos.", "alcateia"),
+    "ARENA_OTONIEL": ("Lógica afiada", "Venceu Otoniel, o Arquiteto da Lógica, na Arena da Savana.", "escudo"),
+    "ARENA_ROGERIO": ("Conta fechada", "Venceu Rogério, o Calculista do Eclipse, na Arena da Savana.", "escudo"),
+    "ARENA_LUAN": ("Mente que aprende", "Venceu Luan, o Oráculo que Aprende, na Arena da Savana.", "escudo"),
+    "ARENA_JOSINALDO": ("Raízes firmes", "Venceu Josinaldo, o Guardião das Raízes, na Arena da Savana.", "escudo"),
+    "ARENA_EDER": ("Portão aberto", "Venceu Eder, o Senhor do Último Portão. A Chama renasceu.", "chama"),
+    "ARENA_CICLO2": ("Portador da Chama", "Concluiu o segundo ciclo da Arena da Savana.", "coroa"),
+    "ARENA_CICLO3": ("Chama renascida", "Concluiu o terceiro ciclo da Arena da Savana.", "coroa"),
 }
 
 CATEGORIAS_VISUAL = {
@@ -87,6 +94,7 @@ COSMETICOS = {
         ("ouro", "Ouro", ("nivel", 4)),
         ("chamas", "Chamas", ("conquista", "RUGIDO_CONSTANTE")),
         ("real", "Real", ("nivel", 5)),
+        ("obsidiana", "Obsidiana do Portão", ("conquista", "ARENA_EDER")),
     ],
     "fundo": [
         ("creme", "Creme", None),
@@ -105,6 +113,13 @@ COSMETICOS = {
         ("estrategista", "Estrategista", ("conquista", "PLANEJADOR")),
         ("alcateia", "Alcateia unida", ("conquista", "ALCATEIA")),
         ("lenda", "Lenda da savana", ("nivel", 5)),
+        ("aprendiz_logica", "Aprendiz da Lógica", ("conquista", "ARENA_OTONIEL")),
+        ("calculista", "Calculista", ("conquista", "ARENA_ROGERIO")),
+        ("oraculo", "Mente de cristal", ("conquista", "ARENA_LUAN")),
+        ("guardiao_raizes", "Guardião das raízes", ("conquista", "ARENA_JOSINALDO")),
+        ("portador_chama", "Portador da Chama", ("conquista", "ARENA_EDER")),
+        ("chama_renascida", "Chama renascida", ("conquista", "ARENA_CICLO2")),
+        ("chama_eterna", "Chama eterna", ("conquista", "ARENA_CICLO3")),
     ],
 }
 

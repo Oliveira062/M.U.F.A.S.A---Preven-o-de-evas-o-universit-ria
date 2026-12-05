@@ -76,11 +76,13 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 - **Perdi o celular do autenticador.** Use um dos códigos de recuperação guardados na ativação. Sem eles, peça à administração para redefinir o segundo fator.
 
 - **Jornada do Leão:** no menu, ganhe XP entregando no prazo, mantendo a frequência e cumprindo as missões da semana. Suba de nível e libere visuais para o seu leão. Nota não dá XP e só você vê a sua Jornada. Na aba "Turmas e ranking" você vê como a sua turma está nas entregas no prazo e, se tiver 18 anos ou mais, pode entrar no ranking com um apelido.
+- **Arena da Savana:** no menu, um jogo de turnos em que o XP da Jornada vira pontos de atributo do seu leão. Monte classe, itens e habilidades, vença a trilha e enfrente os Mestres. Se preferir, ligue "tempo automático" em Ajustes. Vencer dá conquista e visual, nunca nota.
 
 ### Administração técnica
 
 1. Acompanhe as cargas de dados e os registros técnicos.
 2. Redefina senha ou segundo fator de quem perdeu o acesso em "Usuários".
+3. Em "Arena (demonstração)", mostre a Arena da Savana com o leão no nível máximo: escolha ciclo, região e Mestre e lute quantas vezes quiser. A tela não aparece em produção.
 
 ### Encarregado de dados
 

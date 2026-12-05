@@ -1,6 +1,6 @@
 # MUFASA
 
-Sistema de alerta precoce de evasão acadêmica. Versão 1.5.0. Inclui a Jornada do Leão, gamificação do portal do aluno com XP por hábito, níveis, ofensiva, missões, conquistas, leão personalizável, turma contra turma e ranking opcional por apelido (`01_SISTEMA/mufasa/docs/09_JORNADA_DO_LEAO.md`), segundo fator no login do aluno, dados socioeconômicos cifrados, ficha em PDF, modo escuro, layout de celular, tour de primeiro acesso, proxy HTTPS opcional (`01_SISTEMA/mufasa/docs/08_HTTPS.md`) e o modo simulação: um semestre letivo acelerado num banco separado, com tela própria e relatório (`01_SISTEMA/mufasa/docs/07_SIMULACAO.md`).
+Sistema de alerta precoce de evasão acadêmica. Versão 1.6.0. Inclui a Jornada do Leão, gamificação do portal do aluno com XP por hábito, níveis, ofensiva, missões, conquistas, leão personalizável, turma contra turma e ranking opcional por apelido (`01_SISTEMA/mufasa/docs/09_JORNADA_DO_LEAO.md`), a Arena da Savana, RPG de turnos em que o XP vira atributos do leão, com trilha, cinco Mestres, ciclos e duelos contra ecos (`01_SISTEMA/mufasa/docs/10_ARENA_DA_SAVANA.md`), segundo fator no login do aluno, dados socioeconômicos cifrados, ficha em PDF, modo escuro, layout de celular, tour de primeiro acesso, proxy HTTPS opcional (`01_SISTEMA/mufasa/docs/08_HTTPS.md`) e o modo simulação: um semestre letivo acelerado num banco separado, com tela própria e relatório (`01_SISTEMA/mufasa/docs/07_SIMULACAO.md`).
 
 O MUFASA calcula um score de risco de evasão para cada aluno, gera alertas para a equipe da instituição e oferece um painel por perfil (aluno, docente, coordenação, núcleo de apoio, financeiro, gestão, encarregado e administração), com um assistente virtual (Mufa) que responde apenas com dados reais do banco.
 
@@ -25,7 +25,7 @@ Uso sem Docker e testes: `03_DOCUMENTOS_DO_SISTEMA/04_USO_LOCAL_E_TESTES.md`. Pa
 | `02_DOCUMENTOS_DO_GRUPO/` | SRS v1.1 e Plano de Construção v1.1, que valem para todas as métricas, e o Guia de Construção do Back-end |
 | `03_DOCUMENTOS_DO_SISTEMA/` | Cópia para leitura dos documentos de `mufasa/docs`: construção, partes dos integrantes, ferramentas, uso local e Docker, evolução, auditorias, revisão das métricas, privacidade, termos, cookies e consentimento |
 | `04_BANCO/` | Dump do B1 (`Parte Samuel BackEnd B1 - limpo.sql`), planilha `Banco_Evasao_IA_Normalizado.xlsx` e `schema.sql` |
-| `05_IMAGENS/` | Telas do sistema: comparação com o Figma, assistente, acessibilidade, visual dos dados e as novidades da 1.3.0 (`versao-1.3.0/`) e a Jornada do Leão (`versao-1.4.0/` e `versao-1.5.0/`) |
+| `05_IMAGENS/` | Telas do sistema: comparação com o Figma, assistente, acessibilidade, visual dos dados e as novidades da 1.3.0 (`versao-1.3.0/`) a Jornada do Leão (`versao-1.4.0/` e `versao-1.5.0/`) e a Arena da Savana (`versao-1.6.0/`) |
 | `06_PARTES_ORIGINAIS/` | Partes como foram recebidas: B1 banco, B2 cálculo, B3 API, F1 painel (protótipo `MUFASA.fig`) e F2 chatbot |
 | `07_VERSOES_ANTERIORES/` | Entregas antigas, guardadas só para consulta |
 

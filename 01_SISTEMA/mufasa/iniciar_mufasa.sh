@@ -19,14 +19,14 @@ fi
 echo "[ok] Docker no ar."
 
 echo "Preparando a versao desta pasta..."
-docker build -q -t mufasa:1.5.0 . >/dev/null
+docker build -q -t mufasa:1.6.0 . >/dev/null
 if [ ! -f .env ]; then
   echo "Primeira vez neste computador: criando o arquivo .env..."
-  docker run --rm -u root -v "$PWD:/app" mufasa:1.5.0 python -m scripts.configurar --docker
+  docker run --rm -u root -v "$PWD:/app" mufasa:1.6.0 python -m scripts.configurar --docker
 fi
 echo "[ok] Configuracao (.env) encontrada."
 if [ -f groq.env ]; then
-  docker run --rm -u root -v "$PWD:/app" mufasa:1.5.0 python -m scripts.configurar --chaves
+  docker run --rm -u root -v "$PWD:/app" mufasa:1.6.0 python -m scripts.configurar --chaves
 fi
 
 docker compose up -d --remove-orphans

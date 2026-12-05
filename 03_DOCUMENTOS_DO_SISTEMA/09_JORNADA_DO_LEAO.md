@@ -82,4 +82,4 @@ A API recusa (422) qualquer item ainda bloqueado.
 ## Próximas fases (ainda não feitas)
 
 - **Restante da Fase 2:** aviso por e-mail.
-- **Fase 3:** Arena da Savana, RPG de turnos offline com equipamentos e bosses (desenho em revisão com o João; o desempenho libera só variedade e visual, nunca força), certificado por nível, app Android e entregas reais vindas do Open LMS.
+- **Fase 3:** a Arena da Savana foi entregue na versão 1.6.0 (ver `docs/10_ARENA_DA_SAVANA.md`). Faltam certificado por nível, app Android e entregas reais vindas do Open LMS.
