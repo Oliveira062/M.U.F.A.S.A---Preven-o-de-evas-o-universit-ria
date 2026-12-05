@@ -43,6 +43,15 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.4.0 (05/12/2026)
+
+- Jornada do Leão: XP por hábito (nunca por nota), níveis de Filhote a Rei da Savana, ofensiva com patas de descanso e semanas protegidas, missões da semana, 9 conquistas, leão personalizável e avisos no sino.
+
+## Próximos passos da Jornada
+
+- [ ] Fase 2: turma contra turma, meta coletiva, ranking opcional com apelido (sem menores de 18), visão agregada para a equipe e e-mail.
+- [ ] Fase 3: minigame de batalha com classes, itens, vida, mana e magias equilibrados; certificado por nível; app Android; entregas reais do Open LMS.
+
 ## Feito na 1.3.0 (05/12/2026)
 
 - Segundo fator do aluno, tabela socioeconômica cifrada, ficha em PDF com rodapé de confidencialidade, proxy HTTPS e login mantido no F5.

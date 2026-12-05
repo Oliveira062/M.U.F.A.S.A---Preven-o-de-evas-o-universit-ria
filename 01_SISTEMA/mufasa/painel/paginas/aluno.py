@@ -9,6 +9,7 @@ import streamlit as st
 
 import cliente
 import ui
+from paginas import jornada
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 VERSAO_TERMO = "1.0"
@@ -58,6 +59,7 @@ def hub():
                 if st.button(situacao["canal_imediato"]["texto"], type="primary"):
                     ui.ir("assistente")
     _resumo()
+    jornada.cartao_inicio()
 
     ui.titulo_painel("Atalhos")
     a, b, c = st.columns(3)

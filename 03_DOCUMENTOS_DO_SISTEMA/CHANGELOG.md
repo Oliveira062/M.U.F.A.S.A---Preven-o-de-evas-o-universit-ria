@@ -2,6 +2,21 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.4.0 — 05/12/2026
+
+**Jornada do Leão (gamificação para o aluno)**
+- Nova tela "Jornada do Leão" no portal do aluno e cartão no Início. O aluno ganha XP por hábito, nunca por nota: entregar no prazo (20), bônus por entregar com 2 dias ou mais de antecedência (10), entregar atrasada mas entregar (5), semana com frequência em dia (30), abrir "Minha semana" (5), comparecer a atendimento com o apoio (25), missão cumprida (40 ou 20) e conquista (50). Teto de 150 XP por dia para entregas e hábitos.
+- Níveis com tema do leão: Filhote (0), Jovem Leão (300), Caçador (800), Guardião (1.500) e Rei da Savana (2.500), com barra de progresso e temporada por semestre.
+- Ofensiva semanal com perdão: cada semana com tudo entregue no prazo soma 1; 2 patas de descanso por mês salvam a sequência; semana em que o núcleo registrou um imprevisto (saúde, família, trabalho, transporte ou financeiro) fica protegida, sem mostrar o motivo ao aluno.
+- Missões da semana, geradas toda segunda a partir do que cada aluno precisa: a próxima entrega, a atividade atrasada, a disciplina com frequência perto do mínimo e planejar a semana.
+- Nove conquistas, entre elas "Pediu ajuda" (marcou atendimento com o apoio) e "Voltou com tudo" (duas semanas perfeitas depois de uma semana difícil).
+- Recompensas cosméticas: o leão do aluno muda de cor da juba, acessório (capelo, óculos, flor, faixa, fone, coroa), moldura (bronze, prata, ouro, chamas, real), fundo e título. Cada item é liberado por nível, ofensiva ou conquista; os bloqueados aparecem em cinza com o que falta. Os visuais não dão vantagem.
+- Comemoração com o leão e confete ao subir de nível ou ganhar conquista, respeitando "reduzir movimento" e a pausa de animações.
+- Avisos no sino: 1 dia antes de cada prazo, resumo de segunda-feira, nível novo e conquista nova. A primeira rodada não manda aviso das conquistas antigas.
+- Privacidade: só o aluno vê a própria Jornada (equipe recebe 403), ela não altera o score de risco, pode ser escondida do Início e entra no "Baixar meus dados". Aluno com vínculo encerrado não recebe Jornada.
+- Serviço de cálculo atualiza a Jornada de todos os alunos uma vez por dia (1.000 alunos em cerca de 10 segundos); fora do modo simulação.
+- Migração 016 (`jornada_aluno`, `jornada_eventos`, `jornada_conquistas`, `jornada_missoes`, `jornada_lembretes`, `jornada_execucoes`) e tipo de notificação `JORNADA`. Ver `docs/09_JORNADA_DO_LEAO.md`.
+
 ## 1.3.0 — 05/12/2026
 
 **Segurança e LGPD**
