@@ -53,12 +53,14 @@ def paginas_do_perfil(perfil: str):
     ficha = P(comum.ficha, title="Ficha do aluno", url_path="ficha")
     pagina_ajuda = P(ajuda.pagina, title="Ajuda", url_path="ajuda")
     turmas = P(coordenacao.turmas, title="Turmas e professores", url_path="turmas")
+    jornada_turmas = (P(jornada.equipe, title="Jornada nas turmas", url_path="jornada-turmas"), "zap")
     menu, extras = [], [notificacoes, conta]
     if perfil == "COORDENACAO":
         menu = [(P(coordenacao.hub, title="Painel do curso", url_path="painel", default=True), "layout-dashboard"),
                 (P(alertas.fila, title="Alertas", url_path="alertas"), "bell-ring"),
                 (P(coordenacao.alunos, title="Alunos", url_path="alunos"), "users"),
                 (turmas, "presentation"),
+                jornada_turmas,
                 (assistente, "sparkles"),
                 (P(coordenacao.parametros, title="Parâmetros", url_path="parametros"), "sliders-horizontal")]
         extras.append(ficha)
@@ -71,6 +73,7 @@ def paginas_do_perfil(perfil: str):
     elif perfil == "DOCENTE":
         menu = [(P(docente.hub, title="Minhas turmas", url_path="turmas", default=True), "book-open"),
                 (P(alertas.fila, title="Alunos", url_path="alertas"), "users"),
+                jornada_turmas,
                 (assistente, "sparkles")]
         extras += [ficha, P(docente.turma, title="Turma", url_path="turma")]
     elif perfil == "FINANCEIRO":
@@ -81,6 +84,7 @@ def paginas_do_perfil(perfil: str):
         menu = [(P(gestao.hub, title="Painel institucional", url_path="painel", default=True), "landmark"),
                 (P(gestao.relatorios, title="Relatórios", url_path="relatorios"), "file-chart-column"),
                 (turmas, "presentation"),
+                jornada_turmas,
                 (assistente, "sparkles")]
     elif perfil == "ADMIN":
         menu = [(P(admin.hub, title="Visão técnica", url_path="inicio", default=True), "monitor"),

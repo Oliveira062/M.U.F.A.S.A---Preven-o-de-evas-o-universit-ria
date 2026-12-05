@@ -12,7 +12,7 @@ from app.api.rotas_alertas import router_alertas
 from app.api.rotas_aluno import router_aluno
 from app.api.rotas_conta import router_conta
 from app.api.rotas_ficha import router_ficha
-from app.api.rotas_jornada import router_jornada
+from app.api.rotas_jornada import router_jornada, router_jornada_equipe
 from app.api.rotas_paineis import router_paineis
 from app.api.rotas_simulacao import router_simulacao
 from app.fabrica import criar_servico
@@ -22,7 +22,7 @@ from app.registro import configurar_registro
 configurar_registro("api")
 
 ROUTERS = (router, router_conta, router_alertas, router_paineis, router_aluno, router_admin,
-           router_simulacao, router_ficha, router_jornada)
+           router_simulacao, router_ficha, router_jornada, router_jornada_equipe)
 
 
 def criar_app():

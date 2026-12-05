@@ -121,7 +121,8 @@ def executar() -> int:
                 ultimo_prazo = agora
                 if not relogio.simulacao_ativa():
                     try:
-                        jornada_diaria.rodar(engine, relogio.hoje(), float(p["FREQUENCIA_MINIMA"]))
+                        jornada_diaria.rodar(engine, relogio.hoje(), float(p["FREQUENCIA_MINIMA"]),
+                                            int(p["MINIMO_GRUPO"]))
                     except Exception:
                         log.exception("falha na rodada diaria da jornada")
             if agora - ultimo_sinal >= INTERVALO_SINAL_S:

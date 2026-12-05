@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.3.0)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.5.0)
 
 O MUFASA junta:
 

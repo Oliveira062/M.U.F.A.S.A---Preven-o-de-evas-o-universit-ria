@@ -151,6 +151,8 @@ EMBLEMAS = {
     "escudo": '<path d="M24 8 L37 13 v9 c0 9 -6 14 -13 17 c-7 -3 -13 -8 -13 -17 v-9 z"/>',
     "chama": '<path d="M24 39 c-8 0 -12 -6 -11 -12 c1 -6 6 -8 6 -15 c5 3 7 7 7 11 c2 -2 3 -4 3 -6 c5 4 7 9 6 13 '
              'c-1 6 -5 9 -11 9z"/>',
+    "alcateia": '<circle cx="15" cy="27" r="6"/><circle cx="33" cy="27" r="6"/><circle cx="24" cy="19" r="7.5"/>'
+                '<path d="M8 40 q7 -9 14 0 z M26 40 q7 -9 14 0 z M15 37 q9 -12 18 0 z"/>',
     "mapa": '<path d="M9 13 l10 -4 l10 4 l10 -4 v26 l-10 4 l-10 -4 l-10 4 z" fill-opacity=".85"/>'
             '<path d="M19 9 v26 M29 13 v26" stroke="#FFF8E6" stroke-width="1.5"/>',
 }

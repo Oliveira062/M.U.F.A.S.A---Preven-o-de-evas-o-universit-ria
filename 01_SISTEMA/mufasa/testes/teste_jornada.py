@@ -229,3 +229,89 @@ def test_rodada_diaria_avisa_prazo_e_roda_uma_vez_por_dia(cliente, aluno_com_ati
                           "WHERE u.login = 'ALU0004' AND n.tipo = 'JORNADA'")
     assert any("Questionário surpresa" in (a["texto"] or "") or a["titulo"] == "Falta 1 dia para uma entrega"
                for a in avisos)
+
+
+@pytest.fixture
+def turma_cheia(cliente, aluno_com_atividades):
+    alunos = [f"ALU00{i}" for i in range(10, 16)] + ["ALU0004"]
+    sql(cliente, "DELETE FROM atividades_aluno WHERE id_turma = 'IA501-A'")
+    sql(cliente, "DELETE FROM jornada_conquistas WHERE codigo = 'ALCATEIA'")
+    for aluno in alunos:
+        for prazo in (date(2026, 11, 10), date(2026, 11, 20), date(2026, 12, 2), date(2026, 12, 7)):
+            sql(cliente, "INSERT INTO atividades_aluno (id_aluno, id_turma, titulo, tipo, prazo_em, entregue_em) "
+                         "VALUES (:a, 'IA501-A', 'Projeto', 'trabalho', :p, :p)", {"a": aluno, "p": prazo})
+    return alunos
+
+
+def test_ranking_de_turmas_e_alcateia(cliente, turma_cheia):
+    cab = entrar(cliente, "ALU0004")
+    t = cliente.get("/api/v1/aluno/jornada/turmas", headers=cab)
+    assert t.status_code == 200, t.text
+    corpo = t.json()
+    minha = next(x for x in corpo["minhas"] if x["turma"].startswith("Tópicos"))
+    assert minha["pct"] == 100 and minha["meta"] and minha["alunos"] >= 5
+    assert all(x["alunos"] >= corpo["minimo"] for x in corpo["ranking"])
+    assert "ALU0010" not in t.text
+    j = cliente.get("/api/v1/aluno/jornada", headers=cab).json()
+    assert any(c["codigo"] == "ALCATEIA" and c["obtida_em"] for c in j["conquistas"])
+
+
+def test_ranking_individual_opcional_com_apelido(cliente, turma_cheia):
+    for i, aluno in enumerate(turma_cheia[:6]):
+        sql(cliente, "INSERT INTO jornada_aluno (id_aluno, xp_total, nivel, no_ranking, apelido) "
+                     "VALUES (:a, 100, 1, TRUE, :ap) ON CONFLICT (id_aluno) DO UPDATE SET no_ranking = TRUE, "
+                     "apelido = EXCLUDED.apelido", {"a": aluno, "ap": f"Leao Teste {i}"})
+        sql(cliente, "INSERT INTO jornada_eventos (id_aluno, chave, tipo, xp, descricao, ocorrido_em) "
+                     "VALUES (:a, 'teste:rk', 'ENTREGA_NO_PRAZO', :xp, 'x', '2026-12-01') ON CONFLICT DO NOTHING",
+            {"a": aluno, "xp": 10 * (i + 1)})
+    cab = entrar(cliente, "ALU0004")
+    cliente.get("/api/v1/aluno/jornada", headers=cab)
+    assert cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True, "apelido": "1234567"},
+                       headers=cab).status_code == 422
+    assert cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True, "apelido": "Leao Teste 0"},
+                       headers=cab).status_code == 422
+    assert cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True},
+                       headers=cab).status_code == 422
+    ok = cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True, "apelido": "Juba Veloz"}, headers=cab)
+    assert ok.status_code == 200, ok.text
+    rk = cliente.get("/api/v1/aluno/jornada/ranking", headers=cab).json()
+    assert rk["visivel"] and rk["participa"] and rk["participantes"] >= 7
+    assert rk["eu"]["apelido"] == "Juba Veloz" and rk["eu"]["eu"] is True
+    assert [x["posicao"] for x in rk["top"]] == sorted(x["posicao"] for x in rk["top"])
+    assert "ALU00" not in str(rk["top"])
+    sair = cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": False}, headers=cab)
+    assert sair.json()["participa"] is False
+    assert cliente.get("/api/v1/aluno/jornada/ranking", headers=cab).json()["eu"] is None
+    sql(cliente, "DELETE FROM jornada_eventos WHERE chave = 'teste:rk'")
+    sql(cliente, "UPDATE jornada_aluno SET no_ranking = FALSE, apelido = NULL")
+
+
+def test_menor_de_idade_fica_fora_do_ranking_individual(cliente):
+    cab = entrar(cliente, "ALU0002")
+    r1 = cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True, "apelido": "Leaozinho"}, headers=cab)
+    assert r1.status_code == 403
+    rk = cliente.get("/api/v1/aluno/jornada/ranking", headers=cab).json()
+    assert rk["menor"] is True and rk["pode_participar"] is False
+
+
+def test_equipe_ve_so_o_agregado_das_turmas(cliente, turma_cheia):
+    coord = cliente.get("/api/v1/jornada/turmas", headers=entrar(cliente, "coord.ia"))
+    assert coord.status_code == 200, coord.text
+    corpo = coord.json()
+    topicos = next(t for t in corpo["turmas"] if t["turma"].startswith("Tópicos"))
+    assert topicos["pct_mes"] == 100 and topicos["alunos"] >= 5
+    assert "ALU00" not in coord.text and "xp" not in coord.text.lower()
+    prof = cliente.get("/api/v1/jornada/turmas", headers=entrar(cliente, "prof.um")).json()
+    assert all(not t["turma"].startswith("Tópicos") for t in prof["turmas"])
+    assert cliente.get("/api/v1/jornada/turmas", headers=entrar(cliente, "ALU0004")).status_code == 403
+    assert cliente.get("/api/v1/jornada/turmas", headers=entrar(cliente, "nucleo.ia")).status_code == 403
+
+
+def test_prazo_ainda_aberto_nao_derruba_a_turma(cliente, turma_cheia):
+    for aluno in turma_cheia:
+        sql(cliente, "INSERT INTO atividades_aluno (id_aluno, id_turma, titulo, tipo, prazo_em) "
+                     "VALUES (:a, 'IA501-A', 'Relatório', 'trabalho', :p)", {"a": aluno, "p": HOJE})
+    corpo = cliente.get("/api/v1/jornada/turmas", headers=entrar(cliente, "coord.ia")).json()
+    topicos = next(t for t in corpo["turmas"] if t["turma"].startswith("Tópicos"))
+    assert topicos["pct_mes"] == 100
+    sql(cliente, "DELETE FROM atividades_aluno WHERE id_turma = 'IA501-A' AND titulo = 'Relatório'")

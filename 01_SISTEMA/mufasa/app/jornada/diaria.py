@@ -65,7 +65,7 @@ def avisos_do_aluno(conexao, id_aluno: str, sinc: dict, hoje: date, agora: datet
     return total
 
 
-def rodar(engine: Engine, hoje: date, frequencia_minima: float) -> dict | None:
+def rodar(engine: Engine, hoje: date, frequencia_minima: float, minimo_grupo: int = 5) -> dict | None:
     with engine.begin() as conexao:
         if conexao.execute(REIVINDICAR, {"dia": hoje}).scalar() is None:
             return None
@@ -75,7 +75,7 @@ def rodar(engine: Engine, hoje: date, frequencia_minima: float) -> dict | None:
         try:
             with engine.begin() as conexao:
                 agora = datetime.now(timezone.utc)
-                sinc = servico.sincronizar(conexao, id_aluno, hoje, frequencia_minima)
+                sinc = servico.sincronizar(conexao, id_aluno, hoje, frequencia_minima, minimo_grupo)
                 lembretes += avisos_do_aluno(conexao, id_aluno, sinc, hoje, agora)
             feitos += 1
         except Exception:

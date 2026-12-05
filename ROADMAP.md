@@ -43,14 +43,18 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.5.0 (05/12/2026)
+
+- Jornada do Leão, fase 2: turma contra turma, meta coletiva Alcateia, ranking da temporada opcional com apelido (sem menores de 18) e tela "Jornada nas turmas" para docente, coordenação e direção.
+
 ## Feito na 1.4.0 (05/12/2026)
 
 - Jornada do Leão: XP por hábito (nunca por nota), níveis de Filhote a Rei da Savana, ofensiva com patas de descanso e semanas protegidas, missões da semana, 9 conquistas, leão personalizável e avisos no sino.
 
 ## Próximos passos da Jornada
 
-- [ ] Fase 2: turma contra turma, meta coletiva, ranking opcional com apelido (sem menores de 18), visão agregada para a equipe e e-mail.
-- [ ] Fase 3: minigame de batalha com classes, itens, vida, mana e magias equilibrados; certificado por nível; app Android; entregas reais do Open LMS.
+- [ ] Aviso da Jornada por e-mail.
+- [ ] Fase 3: Arena da Savana, RPG de turnos offline com equipamentos, trilha de inimigos, cinco chefes e o guia Jeff (desenho em revisão); certificado por nível; app Android; entregas reais do Open LMS.
 
 ## Feito na 1.3.0 (05/12/2026)
 

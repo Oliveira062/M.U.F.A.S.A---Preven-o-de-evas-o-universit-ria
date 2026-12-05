@@ -2,6 +2,16 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.5.0 — 05/12/2026
+
+**Jornada do Leão, fase 2: turmas e ranking**
+- Nova aba "Turmas e ranking" na Jornada do aluno. Turma contra turma pelo percentual de prazos do mês cumpridos no prazo, com o top 10 do curso e a posição das turmas do aluno. Só turmas com 5 alunos ou mais aparecem, e só contam prazos já vencidos ou entregues. No começo do mês aparece o resultado fechado do mês anterior.
+- Meta coletiva "Alcateia": turma com 85% ou mais de entregas no prazo no mês dá a conquista "Alcateia" e o título "da Alcateia" a todos os alunos dela.
+- Ranking da temporada opcional, com apelido (3 a 20 caracteres, sem nome, matrícula ou palavrão, sem repetir o de outro aluno). Mostra o top 10 e as 2 posições perto do aluno e só aparece com 5 participantes ou mais. Menores de 18 anos ficam fora e sair do ranking apaga o apelido.
+- Nova tela "Jornada nas turmas" para docente (as suas turmas), coordenação (o curso) e direção (todas): percentual no prazo do mês e do anterior, variação e quantos alunos estão na Jornada. A equipe não vê XP, nível, apelido nem ranking de ninguém.
+- Migração 017 (apelido e participação no ranking, índice de prazos por turma). Política de privacidade, glossário e `docs/09_JORNADA_DO_LEAO.md` atualizados.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.5.0` (estavam em 1.3.0).
+
 ## 1.4.0 — 05/12/2026
 
 **Jornada do Leão (gamificação para o aluno)**

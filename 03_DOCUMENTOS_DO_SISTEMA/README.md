@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.1.0)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.5.0)
 
 O MUFASA junta:
 
@@ -31,15 +31,21 @@ python -m scripts.configurar --docker
 docker compose up -d --build
 ```
 
+## Acesso rápido para demonstração
+
+No login, escolha qualquer perfil e entre com **login `admin` e senha `admin`**: o sistema abre aquele perfil usando a conta de demonstração dele. Esse acesso é recusado quando `AMBIENTE=producao`.
+
 ## Ligar e desligar no dia a dia
 
 Com o Docker instalado, dê duplo clique em `INICIAR_MUFASA.bat` para ligar (abre o painel no navegador) e em `PARAR_MUFASA.bat` para desligar. Os dados ficam guardados. No macOS ou Linux use `./iniciar_mufasa.sh` e `./parar_mufasa.sh`. Detalhes em `docs/06_USO_LOCAL_DOCKER.md`, passo 8.
+
+Para a demonstração com dados vivos, `INICIAR_SIMULACAO.bat` roda um semestre letivo acelerado num banco separado e `PARAR_SIMULACAO.bat` volta ao banco principal. Ver `docs/07_SIMULACAO.md`.
 
 ## Verificar
 
 ```bash
 python -m scripts.diagnostico      # com o sistema ligado: precisa dar "0 falha(s)"
-pytest                             # 201 testes num banco de teste separado
+pytest                             # 257 testes num banco de teste separado
 ```
 
 ## Documentação
@@ -52,6 +58,10 @@ pytest                             # 201 testes num banco de teste separado
 | [04 — Uso local e testes](docs/04_USO_LOCAL_E_TESTES.md) | Instalação, logins, testes, problemas comuns e backup |
 | [06 — Uso local com Docker](docs/06_USO_LOCAL_DOCKER.md) | Passo a passo só com o Docker, do zero ao primeiro login |
 | [05 — Evolução e diagnóstico](docs/05_EVOLUCAO_E_DIAGNOSTICO.md) | Como achar erros pelo código da tela; logs, migrações e versões |
+| [07 — Simulação](docs/07_SIMULACAO.md) | Semestre acelerado com alunos e equipe simulados, tela Simulação e relatório |
+| [08 — HTTPS](docs/08_HTTPS.md) | Proxy Caddy com certificado, cabeçalhos de segurança e o cookie de sessão |
+| [Glossário e FAQ](docs/GLOSSARIO_E_FAQ.md) | Termos do sistema e perguntas frequentes por perfil (também na tela Ajuda) |
+| [Segurança](docs/SEGURANCA.md) e [Equipe](docs/EQUIPE.md) | Resumo público de segurança e integrantes com seus papéis |
 | [Revisão das métricas](docs/REVISAO_METRICAS_SRS.md) | Parâmetros e fórmulas comparados ao SRS v1.1 |
 | [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão |
 | `docs/AUDITORIA_SEGURANCA.md`, `AUDITORIA_CHATBOT.md`, `AUDITORIA_ACESSIBILIDADE.md` | Auditorias de segurança, do chatbot e de acessibilidade |
@@ -93,10 +103,10 @@ A lista completa de rotas da API fica em http://127.0.0.1:8000/docs, com o siste
 
 Detalhes na seção 6 de `docs/REVISAO_METRICAS_SRS.md` e na seção 4 de `docs/02_PARTES_DOS_INTEGRANTES.md`. As principais:
 
-- exportação em XLSX e PDF;
+- exportação em XLSX;
 - notificação por e-mail;
-- backup automático;
-- tela "Meu nível";
+- teste com leitor de tela real (NVDA e TalkBack): o protocolo está em `docs/AUDITORIA_ACESSIBILIDADE.md`, falta rodar;
+- teto de 30 alertas por pessoa no núcleo: com 10 profissionais, cabem 300 dos cerca de 1.000 alertas abertos;
 - confirmar o salário mínimo de 2026;
 - preencher as bases legais entre colchetes na política de privacidade;
 - **revogar a chave da Groq que veio no arquivo compartilhado.**
