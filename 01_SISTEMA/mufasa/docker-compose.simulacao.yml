@@ -10,7 +10,7 @@ x-simulacao: &simulacao
 
 services:
   preparar_simulacao:
-    image: mufasa:1.5.0
+    image: mufasa:1.6.0
     env_file: .env
     command: ["python", "-m", "scripts.simulador", "preparar", "--se-nao-existir"]
     user: root
@@ -30,7 +30,7 @@ services:
   painel: *simulacao
 
   simulador:
-    image: mufasa:1.5.0
+    image: mufasa:1.6.0
     env_file: .env
     command: ["python", "-m", "scripts.simulador", "rodar"]
     user: root

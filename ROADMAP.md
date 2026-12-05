@@ -43,6 +43,10 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.6.0 (05/12/2026)
+
+- Arena da Savana: RPG de turnos offline ligado à Jornada, com luta 2D vista de cima, anel de tempo, selos e ímpeto, 4 classes, 24 itens, trilha de 5 regiões com 5 Mestres, lore com o guia Jeff, ciclos (NG+), duelos contra ecos e demonstração para a administração.
+
 ## Feito na 1.5.0 (05/12/2026)
 
 - Jornada do Leão, fase 2: turma contra turma, meta coletiva Alcateia, ranking da temporada opcional com apelido (sem menores de 18) e tela "Jornada nas turmas" para docente, coordenação e direção.
@@ -54,7 +58,8 @@
 ## Próximos passos da Jornada
 
 - [ ] Aviso da Jornada por e-mail.
-- [ ] Fase 3: Arena da Savana, RPG de turnos offline com equipamentos, trilha de inimigos, cinco chefes e o guia Jeff (desenho em revisão); certificado por nível; app Android; entregas reais do Open LMS.
+- [ ] Certificado por nível, app Android e entregas reais do Open LMS.
+- [ ] Arena: teste com NVDA e TalkBack e conferência do tempo do anel no servidor, se a Arena passar a dar algo além de visual.
 
 ## Feito na 1.3.0 (05/12/2026)
 

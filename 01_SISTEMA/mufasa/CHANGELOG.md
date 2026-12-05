@@ -2,6 +2,19 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.6.0 — 05/12/2026
+
+**Arena da Savana (Jornada do Leão, fase 3)**
+- Novo RPG de turnos, offline, no menu do aluno. O XP da Jornada vira pontos de atributo (1 a cada 50 XP); quatro classes, 24 itens em cinco espaços (arma, armadura, colar, brincos e anel) e três habilidades escolhidas por luta.
+- Luta em cena 2D vista de cima, no traço de gravura: o aluno escolhe a ação no menu ao lado do leão e a criatura age sozinha, com a intenção avisada no alto. Anel de tempo no ataque e na defesa (perfeito, bom ou errou), selos que interrompem golpes fortes e barra de ímpeto para a Máxima da classe. Opção "tempo automático" para quem usa leitor de tela ou prefere jogar com calma.
+- Trilha de cinco regiões com quatro criaturas cada e um Mestre no fim: Otoniel (Programação), Rogério (Matemática), Luan (IA), Josinaldo (Dados e infraestrutura) e Eder (Projeto e profissão, final em três fases). Cada Mestre tem mecânica própria e arena especial. Para enfrentar um Mestre é preciso vencer a trilha, esperar 10 dias desde o anterior e ter entregas no prazo nas matérias da área.
+- Lore da Savana de Aurum com o guia Jeff, histórias com "Pular história", Crônicas para reler e Bestiário.
+- Ciclos depois de Eder: o aluno mantém tudo e as criaturas ficam 25% mais fortes por ciclo.
+- Círculo de Duelo contra ecos, cópias da montagem de quem aceitou ser desafiado (só maiores de 18 anos, sem nome real), todos com os mesmos atributos.
+- Vencer um Mestre dá conquista da Jornada, título e moldura. Nada da Arena mexe em nota, frequência ou nível de risco.
+- Tela "Arena (demonstração)" na Administração técnica: leão no nível máximo com o melhor kit, qualquer região, Mestre ou ciclo, lutas ilimitadas. Desligada em produção.
+- Migração 018 (`arena_perfil`, `arena_vitorias`, `arena_lutas`). Teste de equilíbrio com 6.000 duelos e dificuldade calibrada por região. Ver `docs/10_ARENA_DA_SAVANA.md`.
+
 ## 1.5.0 — 05/12/2026
 
 **Jornada do Leão, fase 2: turmas e ranking**

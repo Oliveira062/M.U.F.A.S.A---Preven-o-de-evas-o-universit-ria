@@ -20,9 +20,10 @@ import casca
 import rodape
 import sessao
 import ui
-from paginas import (acesso, admin, ajuda, aluno, alertas, comum, coordenacao, docente, encarregado, financeiro,
+from paginas import (acesso, admin, ajuda, aluno, alertas, arena, comum, coordenacao, docente, encarregado, financeiro,
                      gestao, jornada, nae, simulacao)
 
+EM_PRODUCAO = os.environ.get("AMBIENTE", "").strip().lower() in ("producao", "produção", "production")
 MODO_SIMULACAO = os.environ.get("MUFASA_SIMULACAO", "").strip().lower() in ("1", "true", "sim")
 
 def _no_celular() -> bool:
@@ -92,6 +93,8 @@ def paginas_do_perfil(perfil: str):
                 (P(admin.usuarios, title="Usuários", url_path="usuarios"), "users"),
                 (P(admin.parametros, title="Parâmetros", url_path="parametros"), "sliders-horizontal"),
                 (P(admin.registros, title="Registros técnicos", url_path="registros"), "terminal")]
+        if not EM_PRODUCAO:
+            menu.append((P(arena.demonstracao, title="Arena (demonstração)", url_path="arena-demo"), "swords"))
     if MODO_SIMULACAO and perfil in ("ADMIN", "COORDENACAO", "DIRECAO"):
         menu.append((P(simulacao.pagina, title="Simulação", url_path="simulacao"), "play"))
     if perfil == "ENCARREGADO_DADOS":
@@ -101,6 +104,7 @@ def paginas_do_perfil(perfil: str):
         menu = [(P(aluno.hub, title="Início", url_path="inicio", default=True), "house"),
                 (P(aluno.indicadores, title="Meus indicadores", url_path="indicadores"), "chart-line"),
                 (P(jornada.pagina, title="Jornada do Leão", url_path="jornada"), "zap"),
+                (P(arena.pagina, title="Arena da Savana", url_path="arena"), "swords"),
                 (P(aluno.apoio, title="Apoio", url_path="apoio"), "hand-heart"),
                 (assistente, "sparkles"),
                 (P(aluno.privacidade, title="Meu perfil e privacidade", url_path="privacidade"), "shield")]

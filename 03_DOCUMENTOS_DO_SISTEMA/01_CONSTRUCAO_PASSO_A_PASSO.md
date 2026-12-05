@@ -99,6 +99,10 @@ Segundo fator no login do aluno, situação da matrícula, tabela socioeconômic
 
 Gamificação do portal do aluno: XP por hábito (nunca por nota), níveis, ofensiva semanal com perdão, missões da semana, conquistas e visual do leão (1.4.0, migração 016). Depois, turma contra turma, meta coletiva Alcateia, ranking opcional por apelido e a tela "Jornada nas turmas" para a equipe (1.5.0, migração 017). Detalhes em `docs/09_JORNADA_DO_LEAO.md`.
 
+## Etapa 8 — Versão 1.6.0: Arena da Savana (05/12/2026)
+
+RPG de turnos offline dentro da Jornada: o XP vira pontos de atributo, a luta acontece numa cena 2D vista de cima com tempo de ataque e defesa, selos e ímpeto, e a trilha leva a cinco Mestres com mecânicas próprias. Inclui lore com o guia Jeff, ciclos (NG+), duelos contra ecos e a demonstração da administração (migração 018). Detalhes em `docs/10_ARENA_DA_SAVANA.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |
@@ -110,4 +114,5 @@ Gamificação do portal do aluno: XP por hábito (nunca por nota), níveis, ofen
 | Painel (F1) | `painel/` |
 | Operação e evolução | `scripts/`, `sql/migracoes/`, `docker-compose.yml`, `Dockerfile` |
 | Jornada do Leão | `app/jornada/`, `app/api/rotas_jornada.py`, `painel/paginas/jornada.py`, `painel/jornada_visual.py` |
+| Arena da Savana | `app/arena/`, `app/api/rotas_arena.py`, `painel/paginas/arena.py`, `painel/arena_visual.py`, `painel/componentes/arena/` |
 | Testes | `testes/` |
