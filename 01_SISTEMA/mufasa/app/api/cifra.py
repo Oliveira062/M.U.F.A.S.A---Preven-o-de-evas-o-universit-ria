@@ -1,3 +1,12 @@
+"""
+Cifra dos dados de apoio (LGPD art. 11 e art. 46).
+
+Os dados de apoio psicossocial e de acessibilidade ficam em apoio_aluno
+cifrados com Fernet (AES-128-CBC + HMAC-SHA256). A chave fica so na
+variavel de ambiente APOIO_CHAVE: quem copia o banco, ou tem SELECT nele,
+le apenas texto cifrado.
+"""
+
 import json
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -6,7 +15,7 @@ from app.config import obter_configuracao
 
 
 class ChaveIndisponivel(Exception):
-    pass
+    """APOIO_CHAVE ausente ou incorreta: o bloco de apoio fica indisponivel."""
 
 
 def _fernet(chave: str | None = None) -> Fernet:

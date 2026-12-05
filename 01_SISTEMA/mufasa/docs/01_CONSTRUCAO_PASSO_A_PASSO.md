@@ -91,6 +91,10 @@ Cada parte é um processo separado. Se uma cair, só ela para e é reiniciada; a
 6. **Testes:** 201 testes automáticos rodando num banco PostgreSQL de teste separado (`mufasa_teste`), mais um teste no navegador com todos os perfis.
 7. Documentação final: este documento e os de número 02 a 05.
 
+## Etapa 6 — Versão 1.3.0 (05/12/2026)
+
+Segundo fator no login do aluno, situação da matrícula, tabela socioeconômica cifrada, ficha em PDF e linha do tempo da intervenção, painel "o que mudou desde ontem", tela Turmas e professores, mais profissionais no núcleo de apoio, modo escuro, layout de celular, tour, Ajuda, avaliação e histórico do assistente e proxy HTTPS. Migrações 012 a 015. Lista completa no `CHANGELOG.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |

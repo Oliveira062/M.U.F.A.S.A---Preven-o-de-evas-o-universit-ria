@@ -1,3 +1,5 @@
+"""Telas usadas por varios perfis: ficha do aluno, notificacoes, conta e assistente."""
+
 import html
 
 import pandas as pd
@@ -6,11 +8,17 @@ import streamlit as st
 
 import casca
 import cliente
+import graficos
+import sessao
 import ui
 
 ROTULO_TENDENCIA = {"MELHORA": "↘ melhora", "ESTAVEL": "→ estável", "PIORA": "↗ piora",
                     "PIORA_SUSTENTADA": "⇈ piora sustentada", None: "sem histórico suficiente"}
 
+
+# ---------------------------------------------------------------------------
+# Ficha do aluno (Figma Parte 4), recortada pelo perfil no servidor
+# ---------------------------------------------------------------------------
 
 def _escolher_matricula() -> str | None:
     atual = st.session_state.get("ficha_matricula") or st.query_params.get("m")
@@ -42,11 +50,11 @@ def grafico_historico(serie: list[dict], cortes=(25, 50, 75)):
                                            "<br>Parâmetros %{customdata[1]}<extra></extra>"))
     fig.update_layout(height=260, margin=dict(l=10, r=10, t=10, b=10), showlegend=False,
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      yaxis=dict(range=[0, 100], gridcolor="#F0E5C8",
+                      yaxis=dict(range=[0, 100], gridcolor=ui.COR["lineSoft"],
                                  title=None), xaxis=dict(title=None, showgrid=False),
-                      font=dict(color=ui.COR["text"]), hoverlabel=dict(bgcolor="#FFFFFF"))
+                      font=dict(color=ui.COR["text"]), hoverlabel=dict(bgcolor=ui.COR["bg"]))
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    with st.expander("Ver como tabela"):
+    with st.expander("Ver como tabela", icon=":material/table:"):
         ui.grade(["Calculado em", ("Score", "c"), "Nível", "Origem do nível", "Versão dos parâmetros"],
                  [[ui.txt(ui.data_br(l["calculado_em"])), ui.cel_nota(l["score"], None, 0), ui.selo(l["nivel"]),
                    ui.txt((l.get("nivel_origem") or "").replace("_", " ").lower() or None),
@@ -61,6 +69,7 @@ CORTES = (25, 50, 75)
 
 
 def escala_score(score):
+    """Barra 0-100 com as quatro faixas do SRS (RN02) e o marcador do score (Figma: Score de risco)."""
     limites = (0,) + CORTES + (100,)
     faixas = "".join(f'<div style="flex:{limites[i + 1] - limites[i]};background:{ui.SELO[n][0]}"></div>'
                      for i, n in enumerate(("BAIXO", "MODERADO", "ALTO", "CRITICO")))
@@ -125,6 +134,117 @@ def linha_do_tempo(serie: list[dict], limite: int = 6):
     st.caption("Classificações antigas nunca são sobrescritas.")
 
 
+ROTULO_VINCULO = {"ATIVO": "Matrícula ativa", "TRANCADO": "Matrícula trancada", "EVADIDO": "Evadido",
+                  "TRANSFERIDO": "Transferido", "CONCLUIDO": "Curso concluído"}
+COR_EVENTO = {"CRIADO": "#9A4A1E", "ACAO": "#C99720", "ENCERRADO": "#3F6B2E", "ATRIBUIDO": "#6B5432"}
+NOME_EVENTO = {"CRIADO": "Alerta criado", "ACAO": "Ação registrada", "ENCERRADO": "Alerta encerrado",
+               "ATRIBUIDO": "Responsável definido"}
+
+
+def _quando(valor):
+    return pd.to_datetime(valor, utc=True).tz_convert("America/Sao_Paulo")
+
+
+def linha_do_tempo_intervencao(serie: list[dict], acompanhamento: dict):
+    eventos = []
+    for a in acompanhamento.get("alertas", []):
+        for e in a.get("eventos", []):
+            if e["tipo"] in COR_EVENTO:
+                detalhe = (e.get("tipo_acao") or "").replace("_", " ").lower()
+                eventos.append({"quando": _quando(e["momento"]), "tipo": e["tipo"], "alerta": a["id_alerta"],
+                                "detalhe": detalhe or (e.get("descricao") or "")[:90], "autor": e.get("autor") or ""})
+    if not serie and not eventos:
+        st.caption("Ainda não há score calculado nem alerta para montar a linha do tempo.")
+        return
+    pontos = sorted(({"quando": _quando(h["calculado_em"]), "score": h["score"], "nivel": h["nivel"]} for h in serie),
+                    key=lambda p: p["quando"])
+
+    def score_em(momento):
+        anteriores = [p["score"] for p in pontos if p["quando"] <= momento]
+        return anteriores[-1] if anteriores else (pontos[0]["score"] if pontos else 50)
+
+    fig = go.Figure()
+    for corte in CORTES:
+        fig.add_hline(y=corte, line_width=1, line_dash="dot", line_color=ui.COR["text3"])
+    if pontos:
+        fig.add_trace(go.Scatter(x=[p["quando"] for p in pontos], y=[p["score"] for p in pontos], name="Score",
+                                 mode="lines+markers", line=dict(color=ui.COR["deep"], width=2, shape="hv"),
+                                 marker=dict(size=7, color=ui.COR["deep"]),
+                                 hovertemplate="%{x|%d/%m %H:%M}<br>Score %{y}<extra></extra>"))
+    simbolos = {"CRIADO": "triangle-up", "ACAO": "circle", "ENCERRADO": "square", "ATRIBUIDO": "diamond"}
+    for tipo in COR_EVENTO:
+        grupo = [e for e in eventos if e["tipo"] == tipo]
+        if not grupo:
+            continue
+        fig.add_trace(go.Scatter(x=[e["quando"] for e in grupo], y=[score_em(e["quando"]) for e in grupo],
+                                 name=NOME_EVENTO[tipo], mode="markers",
+                                 marker=dict(size=13, symbol=simbolos[tipo], color=COR_EVENTO[tipo],
+                                             line=dict(width=2, color="#FFFFFF")),
+                                 customdata=[[e["alerta"], e["detalhe"]] for e in grupo],
+                                 hovertemplate="%{x|%d/%m %H:%M}<br>" + NOME_EVENTO[tipo]
+                                               + " (alerta %{customdata[0]})<br>%{customdata[1]}<extra></extra>"))
+    momentos = [p["quando"] for p in pontos] + [e["quando"] for e in eventos]
+    eixo_x = dict(title=None, tickformat="%d/%m", gridcolor=ui.COR["lineSoft"])
+    if max(momentos) - min(momentos) < pd.Timedelta(days=4):
+        eixo_x["range"] = [min(momentos) - pd.Timedelta(days=3), max(momentos) + pd.Timedelta(days=3)]
+    fig.update_traces(cliponaxis=False)
+    fig.update_layout(height=280, margin=dict(l=10, r=10, t=16, b=10), paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", legend=dict(orientation="h", y=-0.2, x=0),
+                      yaxis=dict(range=[0, 104], gridcolor=ui.COR["lineSoft"], title="score"), xaxis=eixo_x,
+                      font=dict(color=ui.COR["text"]), hoverlabel=dict(bgcolor=ui.COR["bg"]))
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    acoes = sorted(e["quando"] for e in eventos if e["tipo"] == "ACAO")
+    if acoes and pontos:
+        antes = score_em(acoes[0])
+        depois = pontos[-1]["score"]
+        if pontos[-1]["quando"] > acoes[0]:
+            sentido = "caiu" if depois < antes else "subiu" if depois > antes else "ficou igual"
+            st.markdown(f"Desde a primeira ação ({acoes[0].strftime('%d/%m/%Y')}), o score **{sentido}**: "
+                        f"de {antes} para {depois}.")
+        else:
+            st.caption("Ainda não houve recálculo depois da primeira ação registrada.")
+    linhas = [[p["quando"].strftime("%d/%m/%Y %H:%M"), "Score", f"{p['score']} · {ui.NOME_NIVEL.get(p['nivel'], p['nivel'])}"]
+              for p in pontos]
+    linhas += [[e["quando"].strftime("%d/%m/%Y %H:%M"), NOME_EVENTO[e["tipo"]],
+                f"alerta {e['alerta']} · {e['detalhe']}" + (f" · {e['autor']}" if e["autor"] else "")] for e in eventos]
+    linhas.sort(key=lambda l: pd.to_datetime(l[0], format="%d/%m/%Y %H:%M"))
+    graficos.tabela_alternativa(["Quando", "O quê", "Detalhe"], linhas, "Linha do tempo da intervenção")
+
+
+def _ficha_pdf(matricula: str):
+    chave = f"pdf_{matricula}"
+    if st.session_state.get(chave):
+        st.download_button("Baixar ficha em PDF", st.session_state[chave], file_name=f"ficha_{matricula}.pdf",
+                           mime="application/pdf", type="secondary", icon=":material/download:", key="baixar_pdf",
+                           on_click="ignore")
+    elif st.button("Ficha em PDF", key="gerar_pdf", icon=":material/picture_as_pdf:",
+                   help="Gera a ficha com rodapé de confidencialidade (RF21). A geração fica registrada na auditoria."):
+        try:
+            st.session_state[chave] = cliente.baixar(f"/api/v1/alunos/{matricula}/ficha.pdf")
+            sessao.avisar("Ficha em PDF pronta para baixar.", ":material/picture_as_pdf:")
+        except cliente.ErroAPI as e:
+            st.error(e.mensagem)
+            return
+        st.rerun()
+
+
+def _vinculo(matricula: str, dados: dict):
+    atual = dados.get("situacao_vinculo") or "ATIVO"
+    with st.popover("Situação da matrícula", icon=":material/badge:"):
+        st.caption("Ao sair de Ativa, o recálculo para e os alertas abertos são encerrados automaticamente.")
+        opcoes = list(ROTULO_VINCULO)
+        escolha = st.selectbox("Situação", opcoes, index=opcoes.index(atual), format_func=ROTULO_VINCULO.get,
+                               key="vinculo_escolha")
+        if st.button("Salvar situação", type="primary", disabled=escolha == atual, key="vinculo_salvar"):
+            try:
+                cliente.patch(f"/api/v1/alunos/{matricula}/vinculo", {"situacao": escolha})
+            except cliente.ErroAPI as e:
+                st.error(e.mensagem)
+                return
+            sessao.avisar(f"Situação da matrícula: {ROTULO_VINCULO[escolha].lower()}.")
+            st.rerun()
+
+
 def ficha():
     perfil = st.session_state.get("perfil")
     topo, _ = st.columns([1, 3])
@@ -144,14 +264,23 @@ def ficha():
         if a:
             meta.append(("bell-ring", f"Alerta {a['situacao'].replace('_', ' ').lower()} · prazo "
                                       f"{ui.data_br(a['prazo_em'])}"))
+        vinculo = dados.get("situacao_vinculo") or "ATIVO"
+        meta.append(("badge-check" if vinculo == "ATIVO" else "circle-alert", ROTULO_VINCULO.get(vinculo, vinculo)))
         acoes = ui.heroi(dados["nome"], ui.selo(a["nivel"]) if a else "", meta)
         with acoes:
             if a and st.button("Abrir o alerta", key="abrir_alerta_ficha", type="primary"):
                 ui.ir("alertas", alerta_aberto=a["id_alerta"])
+            _ficha_pdf(matricula)
+            if perfil == "COORDENACAO":
+                _vinculo(matricula, dados)
+        if vinculo != "ATIVO":
+            st.info(f"{ROTULO_VINCULO.get(vinculo)}: o recálculo do score está parado e não nascem novos alertas "
+                    "para este aluno. O histórico continua disponível.")
     if dados is None:
         return
 
     lateral = perfil != "FINANCEIRO"
+    # a coluna lateral fica com a altura do proprio conteudo (nao estica ate o fim da coluna principal)
     ui.css("[data-testid='stLayoutWrapper']:has(> .st-key-pn_s_historico_de_classificacoes),"
            " .st-key-pn_s_historico_de_classificacoes { height:auto !important; }")
     if lateral:
@@ -212,8 +341,9 @@ def ficha():
 
         with ui.secao("Disciplinas"):
             disc = cliente.get(f"/api/v1/alunos/{matricula}/disciplinas")
-            ui.grade(["Disciplina", ("Nota final", "c"), "Frequência", "Situação"],
-                     [[ui.cel_dupla(d["disciplina"], d["periodo_letivo"]), ui.cel_nota(d["nota_final"], 6.0),
+            ui.grade(["Disciplina", "Professor", ("Nota final", "c"), "Frequência", "Situação"],
+                     [[ui.cel_dupla(d["disciplina"], d["periodo_letivo"]), ui.txt(d.get("professor")),
+                       ui.cel_nota(d["nota_final"], 6.0),
                        ui.cel_freq(d["frequencia_pct"], 75.0), ui.cel_situacao(d["situacao"])]
                       for d in disc["disciplinas"]],
                      "Em vermelho, abaixo da nota mínima (6,0) ou da frequência mínima (75%). Faltas restantes (RF17): "
@@ -244,6 +374,12 @@ def ficha():
                              f"necessidade de acessibilidade: {apoio.get('necessidade_acessibilidade') or 'sem dado'}")
                     st.caption("Dado sensível (LGPD, art. 11): esta leitura ficou registrada na trilha de auditoria.")
 
+    if perfil != "FINANCEIRO":
+        with ui.secao("Linha do tempo da intervenção", "Score, alertas e ações no mesmo eixo: o score caiu depois "
+                                                         "da ação do núcleo?"):
+            linha_do_tempo_intervencao(cliente.get(f"/api/v1/alunos/{matricula}/historico"),
+                                       cliente.get(f"/api/v1/alunos/{matricula}/acompanhamento"))
+
     with ui.secao("Acompanhamento"):
         hist = cliente.get(f"/api/v1/alunos/{matricula}/acompanhamento")
         if not hist["alertas"]:
@@ -266,6 +402,10 @@ def ficha():
     if perfil == "DOCENTE":
         ui.restrito("Você vê indicadores acadêmicos. Renda, trabalho, saúde e moradia ficam com o NAE.")
 
+
+# ---------------------------------------------------------------------------
+# Notificacoes e conta
+# ---------------------------------------------------------------------------
 
 def notificacoes():
     ui.cabecalho("Notificações", "Avisos de alertas, prazos e parâmetros · atualiza a cada 20 s")
@@ -293,13 +433,21 @@ def notificacoes():
                             f'<div style="display:flex;gap:14px;align-items:flex-start">'
                             f'<span class="mf-icbox" style="width:36px;height:36px;border-radius:10px">{ui.icone(icone, 18)}</span>'
                             f'<div style="flex:1"><b style="font-size:14px">{html.escape(n["titulo"])}</b>'
-                            f'<div style="font-size:13px;color:{ui.COR["text"]};margin-top:4px">{html.escape(n["texto"])}</div>'
+                            + (f'<span class="mf-grupo" aria-label="{n["quantidade"]} avisos agrupados">'
+                               f'{n["quantidade"]}</span>' if (n.get("quantidade") or 1) > 1 else "")
+                            + f'<div style="font-size:13px;color:{ui.COR["text"]};margin-top:4px">{html.escape(n["texto"])}</div>'
                             f'<small style="font-size:12px;color:{ui.COR["text2"]}">{ui.data_br(n["criada_em"])}</small></div>'
                             + (f'<span style="width:8px;height:8px;border-radius:999px;background:{ui.COR["gold"]};'
                                'margin-top:6px" aria-label="não lida"></span>' if nova else "")
                             + "</div>", unsafe_allow_html=True)
-                        if n.get("id_alerta") and st.session_state.get("perfil") in ("COORDENACAO", "NUCLEO_APOIO",
-                                                                                     "DOCENTE", "FINANCEIRO"):
+                        equipe = st.session_state.get("perfil") in ("COORDENACAO", "NUCLEO_APOIO", "DOCENTE",
+                                                                    "FINANCEIRO")
+                        if equipe and not n.get("id_alerta") and (n.get("quantidade") or 1) > 1 and \
+                                n["tipo"] in ("ALERTA_NOVO", "PRAZO_VENCIDO", "ALERTA_ATRIBUIDO", "ALERTA_NIVEL"):
+                            if ui.texto_link("Ver lista", f"g{n['id_notificacao']}"):
+                                cliente.post(f"/api/v1/conta/notificacoes/{n['id_notificacao']}/leitura")
+                                ui.ir("alertas", filtro_fila_vencidos=n["tipo"] == "PRAZO_VENCIDO")
+                        if n.get("id_alerta") and equipe:
                             if ui.texto_link("Abrir alerta", f"n{n['id_notificacao']}"):
                                 cliente.post(f"/api/v1/conta/notificacoes/{n['id_notificacao']}/leitura")
                                 ui.ir("alertas", alerta_aberto=n["id_alerta"])
@@ -316,7 +464,31 @@ def minha_conta():
              [("user", f"Login {conta.get('login')}"),
               ("shield-check", f"Termo aceito em {ui.data_br(conta.get('termo_aceito_em'))}"),
               ("clock", f"Último acesso {ui.data_br(conta.get('ultimo_login'))}")])
-    esq, _ = st.columns([1.4, 1])
+    esq, dir_ = st.columns([1.4, 1], gap="medium")
+    with dir_:
+        with ui.secao("Aparência", chave="conta_tema"):
+            escuro = st.toggle("Modo escuro", value=sessao.tema_escuro(), key="toggle_tema",
+                               help="Painel inteiro nos tons escuros do Figma. A escolha fica salva neste navegador.")
+            if escuro != sessao.tema_escuro():
+                sessao.alternar_tema()
+                st.rerun()
+            if st.button("Ver o tour de apresentação", icon=":material/tour:", key="tour_conta"):
+                st.session_state["tour_forcar"] = True
+                st.rerun()
+        if conta.get("perfil") == "ALUNO":
+            with ui.secao("Segundo fator de acesso", chave="conta_2fa"):
+                try:
+                    estado = cliente.get("/api/v1/conta/segundo-fator")
+                except cliente.ErroAPI as e:
+                    st.warning(e.mensagem)
+                    estado = None
+                if estado and estado["ativo"] and not st.session_state.get("codigos_recuperacao"):
+                    st.markdown(ui.pilula("Ativo", ui.COR["okBg"], ui.COR["okFg"], "shield-check"), unsafe_allow_html=True)
+                    st.caption("O login pede o código do aplicativo autenticador. Perdeu o celular e os códigos de "
+                               "recuperação? Peça à administração para redefinir.")
+                elif estado:
+                    from paginas import acesso
+                    acesso.ativar_segundo_fator("Opcional para contas de demonstração")
     with esq:
         with st.form("trocar"):
             ui.titulo_painel("Trocar senha", "Pelo menos 10 caracteres, com letras e números, sem o seu login")
@@ -329,17 +501,21 @@ def minha_conta():
                 else:
                     try:
                         cliente.post("/api/v1/conta/senha", {"senha_atual": atual, "senha_nova": nova})
-                        st.success("Senha alterada.")
+                        st.toast("Senha alterada.", icon=":material/check_circle:")
                     except cliente.ErroAPI as e:
                         st.error(e.mensagem + " " + "; ".join(c["mensagem"] for c in e.campos or []))
 
 
+# ---------------------------------------------------------------------------
+# Assistente (chat em servico separado)
+# ---------------------------------------------------------------------------
+
 def _css_chat():
     c = ui.COR
     ui.css(f"""
-  .st-key-pn_chat {{ background:#FFFFFF; border:1px solid {c['line']}; border-radius:16px; padding:16px 18px; }}
+  .st-key-pn_chat {{ background:{c['bg']}; border:1px solid {c['line']}; border-radius:16px; padding:16px 18px; }}
   .st-key-pn_chat [data-testid="stVerticalBlock"] {{ gap:14px; }}
-  [data-testid="stChatMessage"] {{ background:#FFFFFF; border:1px solid {c['line']}; border-radius:16px;
+  [data-testid="stChatMessage"] {{ background:{c['bg']}; border:1px solid {c['line']}; border-radius:16px;
       box-shadow:0 1px 3px rgba(61,43,31,.06); padding:14px 18px; gap:12px; box-sizing:border-box; width:auto; max-width:92%; min-width:0;
       align-self:flex-start; }}
   [data-testid="stChatMessage"] > div:last-child {{ min-width:0; }}
@@ -347,12 +523,12 @@ def _css_chat():
       border-color:{c['text']}; flex-direction:row-reverse; max-width:78%; margin-left:auto;
       align-self:flex-end; border-bottom-right-radius:4px; }}
   [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) {{ border-bottom-left-radius:4px; }}
-  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) * {{ color:#FFFFFF; }}
+  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) * {{ color:{c['bg']} !important; }}
   .mf-msg {{ font-size:14.5px; line-height:1.6; color:{c['text']}; overflow-wrap:anywhere; }}
   .mf-msg p {{ margin:0 0 10px 0; }}
   .mf-msg p:last-child, .mf-msg ul:last-child {{ margin-bottom:0; }}
   .mf-msg ul {{ list-style:none; margin:2px 0 12px 0; padding:0; display:flex; flex-direction:column; gap:6px; }}
-  .mf-msg li {{ background:#FFFFFF; border:1px solid {c['lineSoft']}; border-radius:10px; padding:8px 12px; }}
+  .mf-msg li {{ background:{c['bg']}; border:1px solid {c['lineSoft']}; border-radius:10px; padding:8px 12px; }}
   .mf-msg li b {{ font-weight:600; }}
   .mf-msg li small {{ display:block; color:{c['text2']}; font-size:12.5px; margin-top:1px; }}
   .mf-msg .mf-msg-nota {{ font-size:12.5px; color:{c['text3']}; border-top:1px solid {c['line']}; padding-top:8px;
@@ -372,7 +548,7 @@ def _css_chat():
   .mf-chat-rotulo b {{ font-size:14px; font-weight:600; color:{c['text']}; }}
   .mf-chat-rotulo small {{ font-size:12px; color:{c['text3']}; }}
   [data-testid="stChatInput"] {{ border:2px solid {c['gold']} !important; border-radius:16px !important;
-      background:#FFFFFF !important; box-shadow:0 4px 14px rgba(140,100,16,.12); padding:6px 8px 6px 12px; }}
+      background:{c['bg']} !important; box-shadow:0 4px 14px rgba(140,100,16,.12); padding:6px 8px 6px 12px; }}
   [data-testid="stChatInput"] > div {{ background:transparent !important; border:none !important; height:auto !important;
       min-height:64px; align-items:flex-end !important; }}
   [data-testid="stChatInput"] > div > div:first-child, [data-testid="stChatInput"] > div > div:first-child div {{
@@ -395,6 +571,17 @@ def _css_chat():
   [class*="st-key-sug_"] button:hover {{ border-color:{c['gold']}; background:{c['goldSoft']}; }}
   [class*="st-key-sug_"] button p {{ font-size:13px; }}
   .mf-pode div {{ display:flex; gap:8px; align-items:center; font-size:13px; color:{c['text']}; margin:8px 0; }}
+  .mf-conv {{ flex:1; min-width:0; }}
+  .mf-conv b {{ display:block; font-size:13px; color:{c['text']}; overflow:hidden; text-overflow:ellipsis;
+      white-space:nowrap; }}
+  .mf-conv small {{ font-size:11.5px; color:{c['text3']}; }}
+  [class*="st-key-conv_"] {{ border-bottom:1px solid {c['line']}; padding:6px 0; gap:8px !important; }}
+  [class*="st-key-conv_"] button {{ min-height:30px; padding:2px 12px; }}
+  [class*="st-key-atalhos_"] {{ gap:8px !important; margin-top:6px; }}
+  [class*="st-key-atalhos_"] button {{ border-radius:999px; border:1px solid {c['gold']}; background:{c['goldSoft']};
+      min-height:32px; padding:2px 12px; }}
+  [class*="st-key-atalhos_"] button p {{ font-size:13px; font-weight:600; }}
+  .mf-cz-tit {{ font-size:13px; font-weight:700; color:{c['deep']}; margin:10px 0 0 0; }}
 """)
 
 
@@ -411,6 +598,11 @@ def _item_html(linha: str, sublinhas: list[str]) -> str:
 
 
 def formatar_resposta(texto: str) -> str:
+    """
+    Resposta do assistente em HTML seguro: todo trecho passa por html.escape.
+    Paragrafos separados por linha em branco; linhas com "• " viram itens,
+    e a linha recuada logo abaixo de um item vira o detalhe dele.
+    """
     blocos = []
     for bloco in (b for b in texto.strip().split("\n\n") if b.strip()):
         linhas = bloco.split("\n")
@@ -433,10 +625,144 @@ def formatar_resposta(texto: str) -> str:
     return '<div class="mf-msg">' + "".join(blocos) + "</div>"
 
 
+_DESTINOS_ATALHO = (("/painel/alunos/", "Abrir ficha", "ficha"), ("/painel/alertas", "Ver fila filtrada", "alertas"),
+                    ("/painel/meu-desempenho", "Ver meu desempenho", "indicadores"),
+                    ("/painel/visao-geral", "Ver visão geral", "painel"),
+                    ("/painel/privacidade", "Ver privacidade", "privacidade"))
+
+
+def _atalhos_da_resposta(extra: dict) -> list[tuple[str, str, dict]]:
+    paginas = st.session_state.get("_paginas", {})
+    saida = []
+    atalho = extra.get("atalho_painel") or ""
+    for prefixo, rotulo, pagina in _DESTINOS_ATALHO:
+        if atalho.startswith(prefixo) and pagina in paginas:
+            if pagina == "ficha":
+                saida.append((rotulo, pagina, {"ficha_matricula": atalho[len(prefixo):].split("#")[0]}))
+            elif pagina == "alertas":
+                saida.append((rotulo, pagina, {"alerta_aberto": None, "filtro_fila_nivel": "Crítico"}))
+            else:
+                saida.append((rotulo, pagina, {}))
+    if "ficha" in paginas and st.session_state.get("perfil") != "ALUNO":
+        vistos = {e.get("ficha_matricula") for _, _, e in saida}
+        for d in extra.get("dados") or []:
+            m = d.get("matricula") if isinstance(d, dict) else None
+            if m and m not in vistos and len(vistos) < 4:
+                vistos.add(m)
+                nome = (d.get("nome") or m).split()[0]
+                saida.append((f"Abrir ficha de {nome}", "ficha", {"ficha_matricula": m}))
+    return saida
+
+
+def _grafico_cruzamento(dados: list[dict], chave: str):
+    blocos = {}
+    for d in dados:
+        if d.get("dimensao"):
+            blocos.setdefault(d["dimensao"], []).append(d)
+    if not blocos:
+        return
+    with st.container(key=f"grafico_{chave}"):
+        for dimensao, itens in blocos.items():
+            st.markdown(f'<div class="mf-cz-tit">{html.escape(dimensao)}: % de alunos no nível pedido</div>',
+                        unsafe_allow_html=True)
+            graficos.barras_simples([str(i["faixa"]) for i in itens],
+                                    [None if i.get("percentual") is None else round(float(i["percentual"]), 1)
+                                     for i in itens],
+                                    sufixo="%", rotulo_tabela=f"{dimensao}: valores do gráfico",
+                                    chave=f"{chave}_{dimensao}")
+
+
+def _avaliacao(id_mensagem: int, inicial):
+    chave = f"fb_{id_mensagem}"
+    if chave not in st.session_state and inicial in (1, -1):
+        st.session_state[chave] = 1 if inicial == 1 else 0
+    valor = st.feedback("thumbs", key=chave)
+    enviados = st.session_state.setdefault("chat_avaliados", {})
+    novo = None if valor is None else (1 if valor == 1 else -1)
+    if novo is not None and novo != enviados.get(id_mensagem, inicial):
+        try:
+            cliente.chamar("POST", f"/api/v1/chat/mensagens/{id_mensagem}/avaliacao", servico="chat",
+                           json={"util": novo == 1})
+            enviados[id_mensagem] = novo
+            st.toast("Obrigado! Sua avaliação ajuda a melhorar a Mufa.", icon=":material/thumb_up:")
+        except cliente.ErroAPI as e:
+            st.toast(e.mensagem)
+
+
+def _rodape_resposta(i: int, extra: dict):
+    if not extra:
+        return
+    if extra.get("intencao") == "CRUZAMENTO_DE_DADOS" and extra.get("dados"):
+        _grafico_cruzamento(extra["dados"], f"cz{i}")
+    atalhos = _atalhos_da_resposta(extra)
+    if atalhos:
+        with st.container(horizontal=True, key=f"atalhos_{i}"):
+            for j, (rotulo, pagina, estado) in enumerate(atalhos):
+                if st.button(rotulo, key=f"at_{i}_{j}", icon=":material/open_in_new:"):
+                    ui.ir(pagina, **estado)
+    if extra.get("mensagem"):
+        _avaliacao(extra["mensagem"], extra.get("avaliacao"))
+
+
+def _carregar_conversa(id_conversa: int):
+    cliente.chamar("POST", f"/api/v1/chat/conversas/{id_conversa}/reabrir", servico="chat")
+    c = cliente.chamar("GET", f"/api/v1/chat/conversas/{id_conversa}", servico="chat")
+    msgs = []
+    for m in c["mensagens"]:
+        msgs.append(("user", m["pergunta_redigida"] or "", {}))
+        msgs.append(("assistant", m["resposta"] or "", {"mensagem": m["id_mensagem"], "intencao": m["intencao"],
+                                                        "avaliacao": m.get("avaliacao")}))
+    st.session_state["chat_msgs"] = msgs
+    st.session_state["chat_conversa"] = id_conversa
+
+
+def _historico_conversas():
+    with ui.painel("chat_hist"):
+        ui.titulo_painel("Conversas anteriores")
+        if st.button("Nova conversa", key="chat_nova", icon=":material/add_comment:", use_container_width=True):
+            try:
+                cliente.chamar("POST", "/api/v1/chat/encerrar", servico="chat")
+            except cliente.ErroAPI:
+                pass
+            st.session_state["chat_msgs"] = []
+            st.session_state.pop("chat_conversa", None)
+            st.rerun()
+        try:
+            r = cliente.chamar("GET", "/api/v1/chat/conversas", servico="chat", params={"limite": 8})
+        except cliente.ErroAPI as e:
+            st.caption(e.mensagem)
+            return
+        if not r["conversas"]:
+            st.caption("Nenhuma conversa ainda. Suas conversas ficam guardadas por "
+                       f"{r['retencao_dias']} dias e só você pode vê-las.")
+            return
+        atual = st.session_state.get("chat_conversa")
+        for c in r["conversas"]:
+            quando = ui.data_br(c["ultima_interacao"])
+            titulo = (c.get("primeira_pergunta") or "Conversa").strip()
+            titulo = titulo if len(titulo) <= 48 else titulo[:46] + "…"
+            with st.container(key=f"conv_{c['id_conversa']}", horizontal=True, vertical_alignment="center"):
+                st.markdown(f'<div class="mf-conv"><b>{html.escape(titulo)}</b>'
+                            f'<small>{quando} · {c["mensagens"]} mensagens</small></div>', unsafe_allow_html=True)
+                if c["id_conversa"] == atual:
+                    st.caption("aberta")
+                elif st.button("Reabrir", key=f"reabrir_{c['id_conversa']}"):
+                    try:
+                        _carregar_conversa(c["id_conversa"])
+                        sessao.avisar("Conversa reaberta.")
+                    except cliente.ErroAPI as e:
+                        st.toast(e.mensagem)
+                    st.rerun()
+        st.caption(f"Guardadas por {r['retencao_dias']} dias. Só você vê suas conversas.")
+
+
 def assistente():
     _css_chat()
     principal, lado = st.columns([2.3, 1], gap="medium")
+    disponivel = cliente.servico_disponivel("chat")
     with lado:
+        if disponivel:
+            _historico_conversas()
         with ui.painel("chat_pode"):
             ui.titulo_painel("O assistente pode")
             pode = (("Mostrar suas notas, frequência e risco", "Avisar o que vence e o que está atrasado",
@@ -453,7 +779,7 @@ def assistente():
                 unsafe_allow_html=True)
     with principal:
         ui.cabecalho("Assistente", "Pergunte em linguagem natural sobre os dados que o seu perfil pode ver.")
-        if not cliente.servico_disponivel("chat"):
+        if not disponivel:
             st.warning("O assistente está fora do ar no momento. O restante do painel continua funcionando.")
             return
         with ui.secao():
@@ -467,9 +793,13 @@ def assistente():
                         '<b>Mufa</b><small><i></i>Assistente do MUFASA · responde na hora</small></div></div>',
                         unsafe_allow_html=True)
             with st.container(key="pn_chat", height=520, border=False):
-                for papel, texto in [("assistant", ab["mensagem"])] + st.session_state["chat_msgs"]:
+                mensagens = [("assistant", ab["mensagem"], {})] + [
+                    m if len(m) == 3 else (m[0], m[1], {}) for m in st.session_state["chat_msgs"]]
+                for i, (papel, texto, extra) in enumerate(mensagens):
                     with st.chat_message(papel):
                         st.markdown(formatar_resposta(texto), unsafe_allow_html=True)
+                        if papel == "assistant":
+                            _rodape_resposta(i, extra)
             sugestao = None
             if ab.get("opcoes"):
                 st.markdown('<div class="mf-sug-rot">SUGESTÕES PARA COMEÇAR</div>', unsafe_allow_html=True)
@@ -483,11 +813,14 @@ def assistente():
                         '<small>Enter envia · Shift + Enter pula linha</small></div>', unsafe_allow_html=True)
             pergunta = st.chat_input(exemplo, max_chars=500) or sugestao
             if pergunta:
-                st.session_state["chat_msgs"].append(("user", pergunta))
+                st.session_state["chat_msgs"].append(("user", pergunta, {}))
+                extra = {}
                 try:
                     r = cliente.chamar("POST", "/api/v1/chat/consultas", servico="chat", json={"texto": pergunta})
                     resposta = r["resposta"] + (f"\n\n{r['aviso']}" if r.get("aviso") else "")
+                    extra = {k: r.get(k) for k in ("mensagem", "intencao", "dados", "atalho_painel")}
+                    st.session_state["chat_conversa"] = r.get("conversa")
                 except cliente.ErroAPI as e:
                     resposta = e.mensagem
-                st.session_state["chat_msgs"].append(("assistant", resposta))
+                st.session_state["chat_msgs"].append(("assistant", resposta, extra))
                 st.rerun()

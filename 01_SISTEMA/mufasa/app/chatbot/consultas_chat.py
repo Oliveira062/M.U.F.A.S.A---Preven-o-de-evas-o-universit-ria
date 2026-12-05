@@ -1,8 +1,23 @@
+"""
+Todas as consultas SQL do chatbot, em um unico lugar para revisao.
+
+Mesma regra do B3 (app/api/banco.py): so constantes com parametros
+nomeados, nenhuma montada com texto do usuario. O chatbot nao gera SQL: a
+intencao escolhe UMA destas constantes e o servidor preenche os parametros
+com o escopo do usuario logado (RN06).
+
+Toda consulta tem LIMIT (Anexo D.2: limite de linhas obrigatorio) e le so
+as visoes vw_chat_* criadas em sql/chatbot.sql.
+"""
+
 from sqlalchemy import text
 
 LIMITE_LINHAS = 50
 LIMITE_LISTA_RISCO = 10
 
+# ---------------------------------------------------------------------------
+# Dados do proprio aluno
+# ---------------------------------------------------------------------------
 
 DISCIPLINAS_DO_ALUNO = text("""
     SELECT disciplina, periodo_letivo, va1, va2, va3, nota_final, frequencia_pct, situacao,
@@ -29,6 +44,9 @@ RISCO_DO_ALUNO = text("""
      LIMIT 1
 """)
 
+# ---------------------------------------------------------------------------
+# Equipe: contagens e listas dentro do escopo do perfil
+# ---------------------------------------------------------------------------
 
 RESUMO_RISCO_CURSO = text("""
     SELECT nivel_risco, COUNT(*) AS total
@@ -47,23 +65,30 @@ RESUMO_RISCO_DOCENTE = text("""
 """)
 
 MAIOR_RISCO_CURSO = text("""
-    SELECT id_aluno, nome_ficticio, semestre_atual, nivel_risco, data_avaliacao
-      FROM vw_chat_risco_atual
-     WHERE id_curso = :id_curso
-       AND nivel_risco IN (:critico, :alto)
-     ORDER BY CASE WHEN nivel_risco = :critico THEN 0 ELSE 1 END, data_avaliacao DESC, nome_ficticio
+    SELECT r.id_aluno, r.nome_ficticio, r.semestre_atual, r.nivel_risco, r.data_avaliacao, c.score,
+           count(*) OVER () AS total
+      FROM vw_chat_risco_atual r
+      LEFT JOIN vw_chat_cruzamento c ON c.id_aluno = r.id_aluno
+     WHERE r.id_curso = :id_curso
+       AND r.nivel_risco IN (:critico, :alto)
+     ORDER BY CASE WHEN r.nivel_risco = :critico THEN 0 ELSE 1 END, c.score DESC NULLS LAST, r.nome_ficticio
      LIMIT :limite
 """)
 
 MAIOR_RISCO_DOCENTE = text("""
-    SELECT id_aluno, nome_ficticio, semestre_atual, nivel_risco, data_avaliacao
-      FROM vw_chat_risco_atual
-     WHERE id_aluno IN (SELECT id_aluno FROM vw_chat_vinculo_docente WHERE id_professor = :id_professor)
-       AND nivel_risco IN (:critico, :alto)
-     ORDER BY CASE WHEN nivel_risco = :critico THEN 0 ELSE 1 END, data_avaliacao DESC, nome_ficticio
+    SELECT r.id_aluno, r.nome_ficticio, r.semestre_atual, r.nivel_risco, r.data_avaliacao, c.score,
+           count(*) OVER () AS total
+      FROM vw_chat_risco_atual r
+      LEFT JOIN vw_chat_cruzamento c ON c.id_aluno = r.id_aluno
+     WHERE r.id_aluno IN (SELECT id_aluno FROM vw_chat_vinculo_docente WHERE id_professor = :id_professor)
+       AND r.nivel_risco IN (:critico, :alto)
+     ORDER BY CASE WHEN r.nivel_risco = :critico THEN 0 ELSE 1 END, c.score DESC NULLS LAST, r.nome_ficticio
      LIMIT :limite
 """)
 
+# ---------------------------------------------------------------------------
+# Conversa e historico (RN13, auditoria do Anexo D.2)
+# ---------------------------------------------------------------------------
 
 CONVERSA_ABERTA = text("""
     SELECT id_conversa, ultima_interacao
@@ -95,6 +120,57 @@ REGISTRAR_MENSAGEM = text("""
             registros, resposta, redigida_por_ia, tentativa_burla)
     VALUES (:id_conversa, :id_usuario, :momento, :pergunta_redigida, :intencao, :consulta_executada,
             :registros, :resposta, :redigida_por_ia, :tentativa_burla)
+    RETURNING id_mensagem
+""")
+
+AVALIAR_MENSAGEM = text("""
+    UPDATE chat_mensagens SET avaliacao = :avaliacao, avaliada_em = :agora
+     WHERE id_mensagem = :id_mensagem AND id_usuario = :id_usuario AND NOT tentativa_burla
+""")
+
+CONVERSAS_DO_USUARIO = text("""
+    SELECT c.id_conversa, c.iniciada_em, c.ultima_interacao, c.encerrada_em,
+           count(m.id_mensagem) AS mensagens,
+           (SELECT m2.pergunta_redigida FROM chat_mensagens m2 WHERE m2.id_conversa = c.id_conversa
+             ORDER BY m2.momento, m2.id_mensagem LIMIT 1) AS primeira_pergunta
+      FROM chat_conversas c
+      JOIN chat_mensagens m ON m.id_conversa = c.id_conversa
+     WHERE c.id_usuario = :id_usuario AND c.ultima_interacao >= :desde
+     GROUP BY c.id_conversa
+     ORDER BY c.ultima_interacao DESC
+     LIMIT :limite
+""")
+
+CONVERSA_DO_USUARIO = text("""
+    SELECT id_conversa, iniciada_em, ultima_interacao, encerrada_em
+      FROM chat_conversas
+     WHERE id_conversa = :id_conversa AND id_usuario = :id_usuario AND ultima_interacao >= :desde
+""")
+
+MENSAGENS_DA_CONVERSA = text("""
+    SELECT id_mensagem, momento, pergunta_redigida, intencao, resposta, avaliacao
+      FROM chat_mensagens
+     WHERE id_conversa = :id_conversa AND id_usuario = :id_usuario
+     ORDER BY momento, id_mensagem
+""")
+
+ENCERRAR_ABERTAS = text("""
+    UPDATE chat_conversas SET encerrada_em = :agora, motivo_encerramento = 'USUARIO'
+     WHERE id_usuario = :id_usuario AND encerrada_em IS NULL AND id_conversa <> :id_conversa
+""")
+
+REABRIR_CONVERSA = text("""
+    UPDATE chat_conversas SET encerrada_em = NULL, motivo_encerramento = NULL, ultima_interacao = :agora
+     WHERE id_conversa = :id_conversa AND id_usuario = :id_usuario
+""")
+
+RESUMO_AVALIACOES = text("""
+    SELECT intencao, count(*) FILTER (WHERE avaliacao = 1) AS uteis,
+           count(*) FILTER (WHERE avaliacao = -1) AS nao_uteis, count(*) AS respostas
+      FROM chat_mensagens
+     WHERE momento >= :desde AND NOT tentativa_burla
+     GROUP BY intencao
+     ORDER BY count(*) FILTER (WHERE avaliacao = -1) DESC, count(*) DESC
 """)
 
 HISTORICO_DO_USUARIO = text("""
@@ -105,10 +181,19 @@ HISTORICO_DO_USUARIO = text("""
      LIMIT :limite
 """)
 
+# Catalogo de disciplinas: serve so para reconhecer o nome citado na
+# pergunta e dizer "voce nao esta matriculado nela", em vez de inventar.
 NOMES_DAS_DISCIPLINAS = text("""
     SELECT DISTINCT nome FROM materias ORDER BY nome LIMIT 300
 """)
 
+# ---------------------------------------------------------------------------
+# Busca da equipe com filtros combinados (app/chatbot/filtros.py)
+# UMA consulta fixa: cada filtro e um par de limites (minimo e maximo,
+# inclusivo ou exclusivo) que fica NULL quando nao foi pedido. O texto da
+# pergunta nunca entra no SQL, so os numeros, como parametros.
+# A distancia so e lida quando :ver_distancia e verdadeiro (nucleo de apoio).
+# ---------------------------------------------------------------------------
 
 LIMITE_BUSCA = 15
 CAMPOS_DA_BUSCA = ("frequencia", "media", "faltas", "pendencias", "semestre", "distancia")
@@ -157,6 +242,7 @@ BUSCA_ALUNOS = text("""
      LIMIT :limite
 """)
 
+# Agregado de uma linha so (por isso sem LIMIT).
 CONTAGEM_BUSCA_ALUNOS = text("""
     SELECT COUNT(*) AS total,
            COUNT(*) FILTER (WHERE b.nivel_risco = 'Crítico') AS criticos,
@@ -170,6 +256,7 @@ _SUFIXO = {">": ("gt",), ">=": ("ge",), "<": ("lt",), "<=": ("le",), "=": ("ge",
 
 def parametros_busca(filtros: list, niveis: list[str], media_caiu: bool, ver_distancia: bool,
                      id_professor: str | None = None, id_curso: str | None = None) -> dict:
+    """Traduz a lista de filtros (campo e operador ja conferidos) nos limites da consulta fixa."""
     params = {f"{c}_{s}": None for c in CAMPOS_DA_BUSCA for s in ("ge", "gt", "le", "lt")}
     for f in filtros:
         if f.campo not in CAMPOS_DA_BUSCA or f.operador not in _SUFIXO:
@@ -184,6 +271,10 @@ def parametros_busca(filtros: list, niveis: list[str], media_caiu: bool, ver_dis
                    "id_professor": id_professor, "id_curso": id_curso})
     return params
 
+
+# ---------------------------------------------------------------------------
+# Respostas pessoais e atividades com prazo
+# ---------------------------------------------------------------------------
 
 PERFIL_DO_ALUNO = text("""
     SELECT nome_ficticio, nivel_risco, nivel_anterior, fatores_principais, periodo_letivo, frequencia_pct,
@@ -207,5 +298,32 @@ ULTIMAS_DA_CONVERSA = text("""
       JOIN chat_conversas c ON c.id_conversa = m.id_conversa
      WHERE m.id_usuario = :id_usuario AND c.encerrada_em IS NULL
      ORDER BY m.momento DESC, m.id_mensagem DESC
+     LIMIT :limite
+""")
+
+
+LIMITE_CRUZAMENTO = 50000
+LIMITE_TURMAS = 8
+
+CRUZAMENTO = text("""
+    SELECT id_aluno, semestre_atual, nivel_risco, score, frequencia_pct, media_atual, faltas_total,
+           atividades_pendentes, distancia_km, tempo_deslocamento_min, renda_familiar_mensal, renda_per_capita,
+           horas_trabalho_dia, horas_estudo_semana
+      FROM vw_chat_cruzamento
+     WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR id_curso = :id_curso)
+       AND (CAST(:id_professor AS VARCHAR) IS NULL
+            OR id_aluno IN (SELECT id_aluno FROM vw_chat_vinculo_docente WHERE id_professor = :id_professor))
+     LIMIT :limite
+""")
+
+RANKING_TURMAS = text("""
+    SELECT id_turma, disciplina, periodo_letivo, sum(alunos) AS alunos, sum(criticos) AS criticos,
+           sum(altos) AS altos, round(avg(score_medio)) AS score_medio
+      FROM vw_chat_risco_turma
+     WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR id_curso = :id_curso)
+       AND (CAST(:id_professor AS VARCHAR) IS NULL OR id_professor = :id_professor)
+     GROUP BY id_turma, disciplina, periodo_letivo
+    HAVING sum(alunos) >= 5
+     ORDER BY (sum(criticos) + sum(altos))::numeric / sum(alunos) DESC, sum(criticos) DESC, avg(score_medio) DESC
      LIMIT :limite
 """)

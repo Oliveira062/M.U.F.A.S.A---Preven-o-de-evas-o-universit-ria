@@ -42,6 +42,10 @@ Versões com que o sistema foi montado e testado em 28/10/2026. As versões exat
 | streamlit | 1.50.0 | Painel | Interface web |
 | plotly | 6.3.1 | Painel | Gráficos |
 | pandas | 2.3.3 | Painel | Tabelas e exportação CSV |
+| fpdf2 | 2.9.0 | API | Ficha do aluno em PDF (RF21) |
+| segno | 1.6.6 | API | QR code do segundo fator do aluno |
+| Caddy | 2 (imagem `caddy:2`) | Proxy opcional | HTTPS com certificado automático (`docs/08_HTTPS.md`) |
+| pgcrypto | do PostgreSQL 16 | Banco | Cifra da tabela socioeconômica (AES-256) |
 | pytest | 9.2.0 | Testes | Executa os 201 testes |
 | pip-audit | 2.7 ou mais nova | Manutenção | Procura falhas conhecidas nos pacotes |
 

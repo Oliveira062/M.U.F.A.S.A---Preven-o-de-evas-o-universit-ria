@@ -1,9 +1,17 @@
+"""Conversoes pequenas usadas por todas as rotas."""
+
 import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+from app import relogio
+
 
 def agora() -> datetime:
+    return relogio.agora()
+
+
+def agora_real() -> datetime:
     return datetime.now(timezone.utc)
 
 
@@ -41,6 +49,7 @@ def linha_json(linha) -> dict | None:
 
 
 def lista_json(valor) -> list:
+    """Coluna JSONB chega como lista (PostgreSQL) ou texto (SQLite dos testes)."""
     if not valor:
         return []
     return json.loads(valor) if isinstance(valor, str) else list(valor)

@@ -1,6 +1,6 @@
 # Política de Cookies e Consentimento do MUFASA
 
-Versão 1.0 · 27/10/2026 · Referência: Guia Orientativo sobre Cookies e Proteção de Dados Pessoais da ANPD (2022) e LGPD, arts. 7º, 8º e 9º.
+Versão 1.1 · 05/12/2026 (1.0 de 27/10/2026) · Referência: Guia Orientativo sobre Cookies e Proteção de Dados Pessoais da ANPD (2022) e LGPD, arts. 7º, 8º e 9º.
 
 ---
 
@@ -8,10 +8,14 @@ Versão 1.0 · 27/10/2026 · Referência: Guia Orientativo sobre Cookies e Prote
 
 | Nome | Tipo | Para que serve | Duração | Precisa de consentimento? |
 |---|---|---|---|---|
-| Token de sessão | Memória da aba (não é cookie) | Manter você conectado enquanto usa o sistema | Até 30 minutos ou até fechar a aba | Não: estritamente necessário |
+| `mufasa_sessao` | Cookie primário, SameSite=Strict, Secure em HTTPS | Manter você conectado quando a página é recarregada (F5) | Igual à validade do token (até 30 minutos sem uso); apagado ao clicar em Sair | Não: estritamente necessário |
+| `mufasa_tema` | Cookie primário, SameSite=Strict | Lembrar se você escolheu o modo claro ou o escuro | 12 meses | Não: preferência pedida por você |
+| `mufasa_tour_v1_<perfil>` | `localStorage` | Lembrar que o tour de primeiro acesso já foi visto | Até limpar o navegador | Não: estritamente necessário |
 | `mufasa_aviso_armazenamento` | `localStorage` | Lembrar que você já viu este aviso | 12 meses | Não: estritamente necessário |
 
-**O MUFASA não usa** cookies de publicidade, de rastreamento, de redes sociais nem de análise de terceiros. A API não grava cookie nenhum: o login trafega no cabeçalho `Authorization` de cada requisição.
+**O MUFASA não usa** cookies de publicidade, de rastreamento, de redes sociais nem de análise de terceiros. A API não grava cookie nenhum: o login trafega no cabeçalho `Authorization` de cada requisição. Quem grava `mufasa_sessao` é o painel, só para não pedir o login de novo a cada F5.
+
+**Por que o cookie de sessão não é HttpOnly.** O Streamlit não deixa o painel definir cabeçalhos de resposta, e o cookie HttpOnly só pode ser gravado por um cabeçalho `Set-Cookie`. Para compensar: o cookie é SameSite=Strict (não vai em requisição vinda de outro site), Secure quando o acesso é por HTTPS, vale só enquanto o token vale, troca a cada renovação, o servidor revoga o token ao sair e a API confere o usuário no banco em toda requisição. O painel não carrega script de terceiros. Para guardar a sessão num cookie HttpOnly seria preciso um proxy que grave o cookie, o que fica como melhoria futura.
 
 ## 2. Por que não há botão "aceitar todos"
 
@@ -31,7 +35,7 @@ O componente `docs/aviso-armazenamento.html` já segue essas regras: basta acres
 
 ## 4. Orientações para o painel (F1)
 
-- Guardar o token **em memória** (variável do JavaScript ou estado do Streamlit), não em `localStorage` nem em cookie. Assim um script injetado não consegue ler um token salvo, e não há cookie para um ataque CSRF usar.
+- O token fica em memória (estado do Streamlit) e, para sobreviver ao F5, no cookie `mufasa_sessao` descrito acima. A API não lê cookie: ela só aceita o token no cabeçalho `Authorization`, então o cookie não serve para um ataque CSRF contra a API.
 - Não carregar fontes, ícones ou scripts de CDN de terceiros em produção: cada CDN recebe o IP de quem acessa. Servir tudo do próprio domínio.
 - Não incluir pixel de rede social nem ferramenta de mapa de calor.
 

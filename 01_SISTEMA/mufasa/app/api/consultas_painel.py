@@ -1,5 +1,17 @@
+"""
+Consultas das telas do painel: conta, alertas, paineis, turmas, area do
+aluno, financeiro, administracao e parametros.
+
+Mesmas regras de app/api/consultas.py: so parametros nomeados, nenhum SQL
+montado com texto do usuario, variacao so por fragmentos constantes deste
+arquivo, e cada consulta seleciona so as colunas que a tela usa.
+"""
+
 from sqlalchemy import text
 
+# ---------------------------------------------------------------------------
+# Conta e primeiro acesso
+# ---------------------------------------------------------------------------
 
 CONTA = text("""
     SELECT u.id_usuario, u.login, u.nome, u.email, u.perfil, u.id_aluno, u.id_professor, u.id_curso,
@@ -24,14 +36,16 @@ ACEITAR_TERMO = text("""
 """)
 
 NOTIFICACOES = text("""
-    SELECT id_notificacao, criada_em, tipo, titulo, texto, id_alerta, lida_em
+    SELECT id_notificacao, COALESCE(atualizada_em, criada_em) AS criada_em, tipo, titulo, texto, id_alerta, lida_em,
+           quantidade, itens
       FROM notificacoes
      WHERE id_usuario = :id_usuario
        AND (NOT CAST(:so_nao_lidas AS BOOLEAN) OR lida_em IS NULL)
-     ORDER BY criada_em DESC, id_notificacao DESC
+     ORDER BY COALESCE(atualizada_em, criada_em) DESC, id_notificacao DESC
      LIMIT :limite OFFSET :deslocamento
 """)
 
+# So a propria notificacao: o id_usuario na condicao impede marcar a de outro.
 MARCAR_LIDA = text("""
     UPDATE notificacoes SET lida_em = :agora
      WHERE id_notificacao = :id_notificacao AND id_usuario = :id_usuario AND lida_em IS NULL
@@ -42,8 +56,7 @@ MARCAR_TODAS_LIDAS = text("""
 """)
 
 CRIAR_NOTIFICACAO = text("""
-    INSERT INTO notificacoes (id_usuario, criada_em, tipo, titulo, texto, id_alerta)
-    VALUES (:id_usuario, :agora, :tipo, :titulo, :texto, :id_alerta)
+    SELECT notificar_agrupado(:id_usuario, :agora, :tipo, :titulo, :texto, :id_alerta)
 """)
 
 USUARIOS_ATIVOS_DO_PERFIL = text("""
@@ -52,6 +65,9 @@ USUARIOS_ATIVOS_DO_PERFIL = text("""
        AND (CAST(:id_curso AS VARCHAR) IS NULL OR id_curso = :id_curso)
 """)
 
+# ---------------------------------------------------------------------------
+# Alertas (RN03, RF18, RF19, RF20)
+# ---------------------------------------------------------------------------
 
 _FILA_BASE = """
     SELECT a.id_alerta, a.id_aluno, al.nome_ficticio, al.semestre_atual, al.id_curso, a.tipo, a.nivel,
@@ -72,6 +88,7 @@ _FILA_BASE = """
        AND (NOT CAST(:so_vencidos AS BOOLEAN) OR (a.situacao <> 'ENCERRADO' AND a.prazo_em < :agora))
 """
 
+# Escopo do Anexo E, no SQL: quem nao pode ver o alerta nem o recebe.
 _ESCOPO_ALERTA = {
     "COORDENACAO": "AND al.id_curso = :id_curso",
     "NUCLEO_APOIO": "AND a.id_responsavel = :id_usuario",
@@ -81,6 +98,8 @@ _ESCOPO_ALERTA = {
     "FINANCEIRO": """AND a.tipo = 'PEDAGOGICO' AND s.fatores_principais @> '["financeiro"]'::jsonb""",
 }
 
+# RN03 e RF18: Critico antes de Alto; prazo mais proximo; score maior; piora
+# antes de estabilidade; empate: ha mais tempo sem contato primeiro.
 _ORDEM_FILA = """
      ORDER BY CASE a.nivel WHEN 'CRITICO' THEN 0 WHEN 'ALTO' THEN 1 WHEN 'INDETERMINADO' THEN 3 ELSE 2 END,
               a.prazo_em,
@@ -100,6 +119,7 @@ def consulta_total_fila(perfil: str):
 
 
 def consulta_alerta_no_escopo(perfil: str):
+    """Mesmo filtro da fila, para um alerta so (inclusive encerrado)."""
     return text("""
     SELECT a.id_alerta, a.id_aluno, al.nome_ficticio, al.id_curso, al.idade, a.tipo, a.nivel, a.situacao,
            a.criado_em, a.prazo_em, a.id_responsavel, u.nome AS responsavel, a.atribuido_em, a.primeira_acao_em,
@@ -153,10 +173,16 @@ ENCERRAR_ALERTA = text("""
      WHERE id_alerta = :id_alerta AND situacao <> 'ENCERRADO'
 """)
 
+ATUALIZAR_VINCULO = text("""
+    UPDATE alunos SET situacao_vinculo = :situacao, vinculo_alterado_em = :agora
+     WHERE id_aluno = :id_aluno AND situacao_vinculo <> :situacao
+""")
+
 SCORE_E_SOBREPOSICAO = text("""
     SELECT score, nivel, motivo_sobreposicao FROM vw_score_atual WHERE id_aluno = :id_aluno
 """)
 
+# Responsaveis possiveis: nucleo de apoio e coordenacao do curso, com a carga atual.
 RESPONSAVEIS = text("""
     SELECT u.id_usuario, u.nome, u.perfil,
            (SELECT count(*) FROM alertas a WHERE a.id_responsavel = u.id_usuario AND a.situacao <> 'ENCERRADO')
@@ -183,6 +209,7 @@ ALERTAS_DO_ALUNO = text("""
      LIMIT 50
 """)
 
+# Area do aluno: so os eventos marcados como visiveis para ele.
 EVENTOS_VISIVEIS_AO_ALUNO = text("""
     SELECT e.momento, e.tipo_acao, e.descricao
       FROM alerta_eventos e
@@ -192,6 +219,9 @@ EVENTOS_VISIVEIS_AO_ALUNO = text("""
      LIMIT 100
 """)
 
+# ---------------------------------------------------------------------------
+# Paineis (Anexo D.3). Escopo: curso da coordenacao; direcao: instituicao.
+# ---------------------------------------------------------------------------
 
 _ALUNOS_DO_RECORTE = """
       FROM alunos al
@@ -233,6 +263,7 @@ PAINEL_ALERTAS = text("""
      WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR al.id_curso = :id_curso)
 """)
 
+# Em risco num instante passado: ultimo score de cada aluno ate aquele momento.
 EM_RISCO_EM = text("""
     SELECT count(*) FILTER (WHERE ult.nivel IN ('ALTO', 'CRITICO')) AS em_risco, count(ult.nivel) AS com_score
       FROM alunos al
@@ -292,6 +323,7 @@ POR_SEMESTRE = text("""
      ORDER BY al.semestre_atual
 """)
 
+# RF25: permanencia de quem teve contato contra quem nao teve, nos alertas encerrados.
 EFICACIA = text("""
     SELECT a.houve_contato, a.desfecho, count(*) AS total
       FROM alertas a
@@ -311,6 +343,7 @@ CAUSAS = text("""
      ORDER BY total DESC
 """)
 
+# RF20: marcacoes de classificacao equivocada (relatorio de qualidade do modelo).
 DIVERGENCIAS = text("""
     SELECT count(*) FROM alerta_eventos e
       JOIN alertas a ON a.id_alerta = e.id_alerta
@@ -337,6 +370,9 @@ SINAL_DO_CALCULO = text("SELECT ultimo_sinal, detalhe FROM servicos_status WHERE
 
 TAMANHO_FILA = text("SELECT count(*) FROM fila_recalculo")
 
+# ---------------------------------------------------------------------------
+# Docente: turmas
+# ---------------------------------------------------------------------------
 
 TURMAS_DO_DOCENTE = text("""
     SELECT t.id_turma, mt.nome AS materia, t.periodo_letivo, t.turno, mt.carga_horaria_h,
@@ -370,6 +406,9 @@ ALUNOS_DA_TURMA = text("""
               s.score DESC NULLS LAST, al.nome_ficticio
 """)
 
+# ---------------------------------------------------------------------------
+# Aluno: disciplinas (RF17)
+# ---------------------------------------------------------------------------
 
 DISCIPLINAS_DO_ALUNO = text("""
     SELECT t.id_turma, mt.nome AS materia, t.periodo_letivo, t.turno, mt.carga_horaria_h,
@@ -382,6 +421,9 @@ DISCIPLINAS_DO_ALUNO = text("""
      ORDER BY t.periodo_letivo DESC, mt.nome
 """)
 
+# ---------------------------------------------------------------------------
+# Financeiro (Anexo E: alunos com fator financeiro no alerta)
+# ---------------------------------------------------------------------------
 
 ALUNOS_DO_FINANCEIRO = text("""
     SELECT al.id_aluno, al.nome_ficticio, a.id_alerta, a.nivel, a.situacao, a.prazo_em, s.score,
@@ -396,6 +438,9 @@ ALUNOS_DO_FINANCEIRO = text("""
      LIMIT :limite OFFSET :deslocamento
 """)
 
+# ---------------------------------------------------------------------------
+# Calendario de retorno (RN14)
+# ---------------------------------------------------------------------------
 
 AGENDAMENTOS_DO_ALUNO = text("""
     SELECT g.id_agendamento, g.inicio, g.situacao, g.motivo_excecao, g.solicitado_em, u.nome AS solicitado_por
@@ -406,6 +451,7 @@ AGENDAMENTOS_DO_ALUNO = text("""
      LIMIT 50
 """)
 
+# Agendamento ativo mais proximo da data pedida (antes ou depois).
 AGENDAMENTO_PROXIMO = text("""
     SELECT inicio FROM agendamentos
      WHERE id_aluno = :id_aluno AND situacao <> 'CANCELADO'
@@ -438,6 +484,9 @@ MUDAR_AGENDAMENTO = text("""
     UPDATE agendamentos SET situacao = :situacao, atualizado_em = :agora WHERE id_agendamento = :id_agendamento
 """)
 
+# ---------------------------------------------------------------------------
+# Administracao tecnica (sem leitura do conteudo dos dados)
+# ---------------------------------------------------------------------------
 
 LISTAR_USUARIOS = text("""
     SELECT id_usuario, login, nome, perfil, id_curso, ativo, ultimo_login, deve_trocar_senha, demonstracao,
@@ -508,6 +557,7 @@ ENFILEIRAR_TODOS = text("""
 
 ACORDAR_CALCULO = text("SELECT pg_notify('mufasa_recalculo', '')")
 
+# Cargas de CSV (RN08, RF06)
 CARGA_COM_HASH = text("""
     SELECT id_carga, situacao FROM cargas
      WHERE hash_sha256 = :hash AND situacao IN ('VALIDADA', 'CONFIRMADA', 'APLICADA')
@@ -558,6 +608,9 @@ TURMAS_E_MATRICULAS = text("""
 
 IDS_ALUNOS = text("SELECT id_aluno FROM alunos")
 
+# ---------------------------------------------------------------------------
+# Parametros (RN22, RF23)
+# ---------------------------------------------------------------------------
 
 LISTAR_PARAMETROS = text("""
     SELECT chave, valor, minimo, maximo, unidade, editavel, descricao, atualizado_em
@@ -579,6 +632,8 @@ VERSOES = text("""
      LIMIT 50
 """)
 
+# Trava consultiva da transacao: duas alteracoes ao mesmo tempo nao geram o
+# mesmo numero de versao (e nao exige privilegio extra na tabela).
 TRAVAR_VERSOES = text("SELECT pg_advisory_xact_lock(7302201)")
 PROXIMA_VERSAO = text("SELECT COALESCE(max(versao), 0) + 1 FROM parametros_versoes")
 
@@ -618,6 +673,9 @@ DECIDIR_PROPOSTA = text("""
      WHERE id_proposta = :id_proposta
 """)
 
+# ---------------------------------------------------------------------------
+# Encarregado de dados
+# ---------------------------------------------------------------------------
 
 SOLICITACAO_POR_ID = text("SELECT id_solicitacao, situacao FROM solicitacoes_titular WHERE id_solicitacao = :id")
 
@@ -628,4 +686,79 @@ RESPONDER_SOLICITACAO = text("""
 SOLICITACOES_DO_ALUNO = text("""
     SELECT id_solicitacao, tipo, situacao, registrada_em, respondida_em
       FROM solicitacoes_titular WHERE id_aluno = :id_aluno ORDER BY registrada_em DESC LIMIT 50
+""")
+
+
+ALERTAS_SEM_RESPONSAVEL = text("""
+    SELECT a.id_alerta, a.id_aluno, a.nivel, a.prazo_em
+      FROM alertas a
+      JOIN alunos al ON al.id_aluno = a.id_aluno
+     WHERE al.id_curso = :id_curso AND a.tipo = 'PEDAGOGICO' AND a.situacao <> 'ENCERRADO'
+       AND a.id_responsavel IS NULL
+       AND (CAST(:nivel AS VARCHAR) IS NULL OR a.nivel = :nivel)
+     ORDER BY CASE a.nivel WHEN 'CRITICO' THEN 0 WHEN 'ALTO' THEN 1 ELSE 2 END, a.prazo_em, a.id_alerta
+     LIMIT :limite
+       FOR UPDATE OF a SKIP LOCKED
+""")
+
+CARGA_DO_NUCLEO = text("""
+    SELECT u.id_usuario,
+           (SELECT count(*) FROM alertas a WHERE a.id_responsavel = u.id_usuario AND a.situacao <> 'ENCERRADO')
+               AS alertas_abertos
+      FROM usuarios u
+     WHERE u.ativo AND u.perfil = 'NUCLEO_APOIO' AND u.id_curso = :id_curso
+     ORDER BY u.id_usuario
+""")
+
+TURMAS_E_PROFESSORES = text("""
+    SELECT t.id_turma, mt.nome AS materia, mt.semestre_grade, t.periodo_letivo, t.turma, t.turno,
+           t.id_professor, p.nome AS professor,
+           count(DISTINCT m.id_aluno) AS alunos,
+           count(DISTINCT m.id_aluno) FILTER (WHERE v.nivel IN ('ALTO', 'CRITICO')) AS em_risco
+      FROM turmas t
+      JOIN materias mt ON mt.id_materia = t.id_materia
+      LEFT JOIN professores p ON p.id_professor = t.id_professor
+      LEFT JOIN matriculas m ON m.id_turma = t.id_turma
+      LEFT JOIN vw_score_atual v ON v.id_aluno = m.id_aluno
+     WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR mt.id_curso = :id_curso)
+     GROUP BY t.id_turma, mt.nome, mt.semestre_grade, t.periodo_letivo, t.turma, t.turno, t.id_professor, p.nome
+     ORDER BY mt.semestre_grade NULLS LAST, mt.nome, t.turma
+""")
+
+MUDANCAS_DE_NIVEL = text("""
+    WITH atual AS (
+        SELECT v.id_aluno, v.nivel, v.score
+          FROM vw_score_atual v JOIN alunos a ON a.id_aluno = v.id_aluno
+         WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR a.id_curso = :id_curso)
+    ), antes AS (
+        SELECT DISTINCT ON (s.id_aluno) s.id_aluno, s.nivel, s.score
+          FROM scores_risco s
+         WHERE s.calculado_em <= :desde AND s.id_aluno IN (SELECT id_aluno FROM atual)
+         ORDER BY s.id_aluno, s.calculado_em DESC, s.id_score DESC
+    )
+    SELECT a.id_aluno, al.nome_ficticio AS nome, b.nivel AS nivel_antes, b.score AS score_antes,
+           a.nivel AS nivel_agora, a.score AS score_agora
+      FROM atual a
+      JOIN alunos al ON al.id_aluno = a.id_aluno
+      LEFT JOIN antes b ON b.id_aluno = a.id_aluno
+     WHERE b.id_aluno IS NULL OR b.nivel <> a.nivel
+     ORDER BY a.score DESC
+""")
+
+ALERTAS_VENCIDOS_DESDE = text("""
+    SELECT a.id_alerta, a.id_aluno, al.nome_ficticio AS nome, a.nivel, a.prazo_em, u.nome AS responsavel
+      FROM alertas a
+      JOIN alunos al ON al.id_aluno = a.id_aluno
+      LEFT JOIN usuarios u ON u.id_usuario = a.id_responsavel
+     WHERE a.situacao <> 'ENCERRADO' AND a.primeira_acao_em IS NULL
+       AND a.prazo_em > :desde AND a.prazo_em <= :agora
+       AND (CAST(:id_curso AS VARCHAR) IS NULL OR al.id_curso = :id_curso)
+     ORDER BY a.prazo_em
+""")
+
+ALERTAS_MOVIMENTO_DESDE = text("""
+    SELECT count(*) FILTER (WHERE a.criado_em > :desde) AS novos,
+           count(*) FILTER (WHERE a.encerrado_em > :desde) AS encerrados
+      FROM alertas a JOIN alunos al ON al.id_aluno = a.id_aluno
+     WHERE (CAST(:id_curso AS VARCHAR) IS NULL OR al.id_curso = :id_curso)
 """)

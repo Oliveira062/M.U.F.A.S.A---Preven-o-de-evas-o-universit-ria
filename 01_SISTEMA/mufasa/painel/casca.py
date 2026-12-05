@@ -1,16 +1,31 @@
+"""
+Casca (shell) do painel no padrao do Figma (Parte 1 · Shell de cada perfil).
+
+Menu lateral: logo e marca, cartao "Perfil ativo", itens de navegacao com os
+icones do Figma e contador, "Decisao humana" e "Acesso restrito · LGPD" no
+rodape. Barra superior: caminho da pagina, sino com notificacoes, iniciais e
+nome do usuario e botao de sair.
+
+Os itens sao st.page_link (navegacao sem recarregar, a sessao continua); o
+icone e o contador entram por CSS em cada item, pela chave do container.
+"""
+
 import html
 
 import streamlit as st
 
 import cliente
+import sessao
 import ui
 
 NOME_PERFIL = {"ALUNO": "Aluno", "DOCENTE": "Docente", "COORDENACAO": "Coordenação", "NUCLEO_APOIO": "NAE",
                "FINANCEIRO": "Setor financeiro", "DIRECAO": "Gestão", "ADMIN": "Administração técnica",
                "ENCARREGADO_DADOS": "Encarregado de dados"}
+# Area do caminho (breadcrumb) de cada perfil
 AREA = {"COORDENACAO": "Coordenação", "NUCLEO_APOIO": "NAE", "DOCENTE": "Docente", "FINANCEIRO": "Setor financeiro",
         "DIRECAO": "Gestão", "ADMIN": "Administração técnica", "ENCARREGADO_DADOS": "Encarregado de dados",
         "ALUNO": "Portal do aluno"}
+# Perfis com fila de alertas: contador no item de alertas
 CONTA_ALERTAS = {"COORDENACAO": "alertas", "NUCLEO_APOIO": "inicio"}
 SEM_DECISAO = ("ALUNO", "DIRECAO", "ADMIN", "ENCARREGADO_DADOS")
 
@@ -44,7 +59,7 @@ def _css_casca():
       width:18px; height:18px; margin-top:-9px; background-color:{c['text2']}; -webkit-mask-size:contain; mask-size:contain;
       -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; }}
   [class*="st-key-nav_"] [data-testid="stPageLink"] a::after {{ position:absolute; right:12px; top:50%; margin-top:-11px;
-      min-width:22px; height:22px; border-radius:999px; background:{c['gold']}; color:{c['text']}; font-size:12px;
+      min-width:22px; height:22px; border-radius:999px; background:{c['gold']}; color:#3D2B1F; font-size:12px;
       font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 6px; }}
   [class*="st-key-nav_"] [data-testid="stPageLink"] a [data-testid="stIconMaterial"],
   [class*="st-key-nav_"] [data-testid="stPageLink"] a > span:first-child:empty {{ display:none; }}
@@ -63,6 +78,13 @@ def _css_casca():
   .st-key-usuario [data-testid="stPageLink"] a::after {{ position:absolute; left:46px; top:21px; font-size:12px;
       color:{c['text2']}; }}
   .st-key-usuario [data-testid="stPageLink"] a:hover {{ background:transparent; }}
+  .st-key-tema button {{ width:40px; height:40px; min-height:40px; padding:0; justify-content:center; border:none;
+      background:transparent; }}
+  .st-key-tema button p {{ font-size:0 !important; }}
+  .st-key-tema button::before {{ content:""; width:20px; height:20px; background-color:{c['text']};
+      -webkit-mask-size:contain; mask-size:contain; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+      -webkit-mask-image:{ui.icone_url('sun' if sessao.tema_escuro() else 'moon', '#000')};
+      mask-image:{ui.icone_url('sun' if sessao.tema_escuro() else 'moon', '#000')}; }}
   .st-key-sino [data-testid="stPageLink"] a, .st-key-sair button {{ width:40px; height:40px; min-height:40px; padding:0;
       justify-content:center; position:relative; border:none; background:transparent; }}
   .st-key-sino [data-testid="stPageLink"] a span, .st-key-sino [data-testid="stPageLink"] a p,
@@ -75,7 +97,7 @@ def _css_casca():
   .st-key-sair button::before {{ -webkit-mask-image:{ui.icone_url('log-out', '#000')};
       mask-image:{ui.icone_url('log-out', '#000')}; }}
   .st-key-sino [data-testid="stPageLink"] a::after {{ position:absolute; top:2px; right:2px; min-width:16px; height:16px;
-      border-radius:999px; background:{c['gold']}; color:{c['text']}; font-size:10px; font-weight:700; display:flex;
+      border-radius:999px; background:{c['gold']}; color:#3D2B1F; font-size:10px; font-weight:700; display:flex;
       align-items:center; justify-content:center; padding:0 3px; }}
 """)
 
@@ -105,6 +127,7 @@ def _contador_alertas(perfil: str):
 
 
 def menu_lateral(conta: dict, menu: list, atual):
+    """menu: lista de (pagina, icone do Figma). atual: pagina em exibicao."""
     perfil = conta["perfil"]
     _css_casca()
     contador = _contador_alertas(perfil)
@@ -138,14 +161,22 @@ def barra_superior(conta: dict, titulo: str, pagina_notificacoes, pagina_conta):
         ui.css(f".st-key-sino [data-testid='stPageLink'] a::after {{ content:'{min(int(nao_lidas), 99)}'; }}")
     nome = conta.get("nome") or conta["login"]
     with st.container(key="topo"):
-        esq, sino, usuario, sair = st.columns([5, 0.45, 3.6, 0.45], vertical_alignment="center")
+        esq, sino, tema, usuario, sair = st.columns([5, 0.45, 0.45, 3.2, 0.45], vertical_alignment="center")
         esq.markdown(f'<div class="mf-migalha">{html.escape(AREA.get(perfil, ""))}{ui.icone("chevron-right", 14)}'
                      f'<b>{html.escape(titulo)}</b></div>', unsafe_allow_html=True)
         with sino:
             with st.container(key="sino"):
                 st.page_link(pagina_notificacoes, label=f"Notificações ({nao_lidas} novas)")
+        # Iniciais e perfil entram por CSS; o nome leva a "Minha conta"
         ui.css(f".st-key-usuario [data-testid='stPageLink'] a::before {{ content:'{ui.iniciais(nome)}'; }}"
                f".st-key-usuario [data-testid='stPageLink'] a::after {{ content:'{NOME_PERFIL.get(perfil, perfil)}'; }}")
+        with tema:
+            with st.container(key="tema"):
+                escuro = sessao.tema_escuro()
+                if st.button("Tema claro" if escuro else "Tema escuro", key="alternar_tema",
+                             help="Usar o tema claro" if escuro else "Usar o tema escuro (tons do Figma)"):
+                    sessao.alternar_tema()
+                    st.rerun()
         with usuario:
             with st.container(key="usuario"):
                 st.page_link(pagina_conta, label=nome)

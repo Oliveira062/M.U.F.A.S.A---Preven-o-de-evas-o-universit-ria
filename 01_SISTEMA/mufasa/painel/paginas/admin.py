@@ -1,3 +1,5 @@
+"""Administracao tecnica (Figma Parte 6): servicos, cargas, contas, parametros e registros. Sem dado de aluno."""
+
 import html
 
 import streamlit as st
@@ -40,7 +42,8 @@ def hub():
             semestre = st.number_input("Semestre (0 = todos)", 0, 20, 0)
             if st.form_submit_button("Enfileirar recálculo"):
                 r = cliente.post("/api/v1/calculos", {"curso": curso, "semestre": int(semestre) or None})
-                st.success(f"{r['alunos_enfileirados']} aluno(s) enfileirados. O serviço de cálculo processa em seguida.")
+                n = r["alunos_enfileirados"]
+                st.success(f"{n} {'aluno enfileirado' if n == 1 else 'alunos enfileirados'}. O serviço de cálculo processa em seguida.")
 
 
 def _relatorio(r: dict):

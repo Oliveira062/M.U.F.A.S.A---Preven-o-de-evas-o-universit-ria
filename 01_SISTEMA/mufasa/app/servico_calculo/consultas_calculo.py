@@ -1,5 +1,14 @@
+"""
+SQL do servico de calculo. Mesma regra do resto do projeto: constantes com
+parametros nomeados, nada montado com dado de fora. O servico conecta como
+mufasa_calculo, que so enxerga as colunas usadas aqui (sql/painel.sql).
+"""
+
 from sqlalchemy import text
 
+# ---------------------------------------------------------------------------
+# Fila
+# ---------------------------------------------------------------------------
 
 ENFILEIRAR_SEM_SCORE = text("""
     INSERT INTO fila_recalculo (id_aluno, motivo)
@@ -8,6 +17,7 @@ ENFILEIRAR_SEM_SCORE = text("""
     ON CONFLICT (id_aluno) DO NOTHING
 """)
 
+# Versao de parametros diferente da do ultimo score: recalcula.
 ENFILEIRAR_VERSAO_ANTIGA = text("""
     INSERT INTO fila_recalculo (id_aluno, motivo)
     SELECT s.id_aluno, 'parametro' FROM vw_score_atual s WHERE s.versao_parametros <> :versao
@@ -15,24 +25,33 @@ ENFILEIRAR_VERSAO_ANTIGA = text("""
 """)
 
 LER_FILA = text("""
-    SELECT id_aluno, motivo, enfileirado_em
+    SELECT id_aluno, motivo, enfileirado_em, tentativas
       FROM fila_recalculo
+     WHERE disponivel_em <= now()
      ORDER BY enfileirado_em
      LIMIT :lote
        FOR UPDATE SKIP LOCKED
 """)
 
+# So remove se o aluno nao voltou para a fila durante o calculo.
 TIRAR_DA_FILA = text("""
     DELETE FROM fila_recalculo WHERE id_aluno = :id_aluno AND enfileirado_em <= :lido_em
 """)
 
+# ---------------------------------------------------------------------------
+# Parametros vigentes (RN22)
+# ---------------------------------------------------------------------------
 
 PARAMETROS_VIGENTES = text("SELECT chave, valor FROM parametros")
 VERSAO_VIGENTE = text("SELECT max(versao) FROM parametros_versoes")
 
+# ---------------------------------------------------------------------------
+# Dados do aluno para o score (Anexo A). Nenhuma coluna de nome, bairro,
+# saude, raca ou forma de ingresso (RN21).
+# ---------------------------------------------------------------------------
 
 ALUNO = text("""
-    SELECT id_aluno, id_curso, semestre_atual, idade FROM alunos WHERE id_aluno = :id_aluno
+    SELECT id_aluno, id_curso, semestre_atual, idade, situacao_vinculo FROM alunos WHERE id_aluno = :id_aluno
 """)
 
 DISCIPLINAS_DO_PERIODO = text("""
@@ -60,6 +79,9 @@ SOCIOECONOMICO = text("""
      WHERE id_aluno = :id_aluno
 """)
 
+# ---------------------------------------------------------------------------
+# Score
+# ---------------------------------------------------------------------------
 
 SCORES_RECENTES = text("""
     SELECT id_score, score, nivel, nivel_origem, versao_parametros, fatores, modificadores, motivo_sobreposicao
@@ -83,6 +105,9 @@ GRAVAR_SCORE = text("""
     RETURNING id_score
 """)
 
+# ---------------------------------------------------------------------------
+# Alertas (RN03) e tarefas de dados (RN01)
+# ---------------------------------------------------------------------------
 
 ALERTA_ABERTO = text("""
     SELECT id_alerta, nivel, prazo_em, situacao, id_responsavel
@@ -114,6 +139,8 @@ REGISTRAR_EVENTO = text("""
     VALUES (:id_alerta, :agora, NULL, :tipo, :descricao)
 """)
 
+# Nucleo de apoio do curso com menos alertas abertos, abaixo do teto (RN02:
+# alerta Critico aciona o nucleo de apoio; teto da tabela C.2).
 NAE_DISPONIVEL = text("""
     SELECT u.id_usuario
       FROM usuarios u
@@ -133,8 +160,7 @@ EQUIPE_DO_CURSO = text("""
 ADMINISTRACAO = text("SELECT id_usuario FROM usuarios WHERE ativo AND perfil = 'ADMIN'")
 
 CRIAR_NOTIFICACAO = text("""
-    INSERT INTO notificacoes (id_usuario, criada_em, tipo, titulo, texto, id_alerta)
-    VALUES (:id_usuario, :agora, :tipo, :titulo, :texto, :id_alerta)
+    SELECT notificar_agrupado(:id_usuario, :agora, :tipo, :titulo, :texto, :id_alerta)
 """)
 
 ALERTAS_VENCIDOS_SEM_AVISO = text("""
@@ -146,6 +172,9 @@ ALERTAS_VENCIDOS_SEM_AVISO = text("""
      LIMIT 500
 """)
 
+# ---------------------------------------------------------------------------
+# Cargas confirmadas (RN08: tudo ou nada)
+# ---------------------------------------------------------------------------
 
 CARGA_CONFIRMADA = text("""
     SELECT id_carga, tipo, enviado_por FROM cargas WHERE situacao = 'CONFIRMADA'
@@ -178,6 +207,9 @@ FINALIZAR_CARGA = text("""
     UPDATE cargas SET situacao = :situacao, aplicada_em = :agora, resultado = :resultado WHERE id_carga = :id_carga
 """)
 
+# ---------------------------------------------------------------------------
+# Operacao
+# ---------------------------------------------------------------------------
 
 SINAL_DE_VIDA = text("""
     INSERT INTO servicos_status (servico, ultimo_sinal, detalhe) VALUES ('calculo', :agora, :detalhe)
@@ -187,3 +219,23 @@ SINAL_DE_VIDA = text("""
 REGISTRAR_LOG = text("""
     INSERT INTO logs_tecnicos (momento, servico, nivel, evento, mensagem) VALUES (:agora, 'calculo', :nivel, :evento, :mensagem)
 """)
+
+
+MAXIMO_TENTATIVAS = 3
+
+ADIAR_NA_FILA = text("""
+    UPDATE fila_recalculo
+       SET tentativas = tentativas + 1, ultimo_erro = :erro,
+           disponivel_em = now() + make_interval(secs => 30 * power(2, tentativas))
+     WHERE id_aluno = :id_aluno
+""")
+
+MOVER_PARA_ERROS = text("""
+    WITH removido AS (
+        DELETE FROM fila_recalculo WHERE id_aluno = :id_aluno RETURNING id_aluno, motivo, tentativas
+    )
+    INSERT INTO fila_recalculo_erros (id_aluno, motivo, tentativas, erro)
+    SELECT id_aluno, motivo, tentativas + 1, :erro FROM removido
+""")
+
+RESUMO_DIARIO = text("SELECT enviar_resumo_diario(:agora)")

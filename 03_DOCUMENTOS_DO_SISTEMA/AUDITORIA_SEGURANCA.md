@@ -13,7 +13,7 @@
 
 **Limites desta revisão.** Os 41 testes do B2 não foram executados aqui (o ambiente de análise bloqueou a execução do código enviado), e o dump do B1 não foi restaurado num PostgreSQL. Os achados do B1 e do B2 vêm da leitura do código e dos dados. Os 38 testes do B3 foram executados e passam, num SQLite com as mesmas tabelas e colunas do B1.
 
-**Sobre o modelo de prioridades.** A estrutura das 5 prioridades veio de outro projeto (webhook Stripe, ReviewLive, ETS, Tailwind). Os itens que não existem neste código aparecem como **"Não se aplica"**, com o ponto equivalente do MUFASA quando ele existe. Nenhum achado foi inventado para preencher o modelo.
+**Sobre as prioridades.** Os títulos foram revistos em 16/11/2026 para descrever só o que existe no MUFASA. Nenhum achado foi inventado para preencher a lista.
 
 ## Resumo por severidade
 
@@ -35,7 +35,7 @@
 | 2.3-A | Média | Tabelas do B1 sem chave primária, estrangeira, restrição ou índice | Sugestão para o B1 (índices no complemento) |
 | L-1 | Média | Coleta socioeconômica além do que o cálculo usa | Sugestão para o B1 |
 | L-2 | Média | 163 alunos menores de 18 anos sem registro de consentimento do responsável | B3 bloqueia; sugestão para o B1 |
-| 3.3-A | Média | Erro de validação do FastAPI devolve o valor enviado, inclusive senha | Corrigido no B3 |
+| 3.1-A | Média | Erro de validação do FastAPI devolve o valor enviado, inclusive senha | Corrigido no B3 |
 | 4.1-A | Média | Sem cabeçalhos de segurança (CSP e outros) | Corrigido no B3 |
 | 4.4-B | Baixa | Formato da matrícula do B1 (`ALU0001`) diverge do SRS (7 dígitos) | B3 aceita os dois por ora |
 | 4.5-E | Baixa | Nível `CRITICO` (B2) e `Crítico` (B1) não batem | Contornado no B3 |
@@ -47,9 +47,7 @@
 
 ## Prioridade 1: Questões Críticas de Segurança (Hoje)
 
-### 1.1 Corrigir Bypass na Verificação de Assinatura do Webhook
-
-**Não se aplica.** O MUFASA não tem webhook nem integração de pagamento. O "bypass" equivalente neste projeto é o acesso a dados de aluno sem autenticação, abaixo.
+### 1.1 Acesso a dados de aluno sem autenticação
 
 #### 1.1-A Endpoint de score sem autenticação e sem checagem de dono
 
@@ -123,7 +121,7 @@ REVOKE ALL ON dados_sensiveis_apoio FROM PUBLIC;
 
 A chave de criptografia vai para o `.env` do serviço, nunca para o script. Depois da migração, trocar a consulta `DADOS_SENSIVEIS_APOIO` em `app/api/consultas.py`.
 
-### 1.2 Habilitar Força de HTTPS
+### 1.2 HTTPS obrigatório
 
 #### 1.2-A Nenhum redirecionamento para HTTPS nem HSTS
 
@@ -147,7 +145,7 @@ O TLS em si termina no proxy reverso (Nginx, Caddy ou o da hospedagem), configur
 
 ## Prioridade 2: Questões Altas de Segurança (Essa Semana)
 
-### 2.1 Implementar Limitação de Taxa
+### 2.1 Limite de requisições e de tentativas de login
 
 #### 2.1-A Sem limite de requisições e sem bloqueio de login
 
@@ -171,9 +169,9 @@ UPDATE usuarios SET falhas_login = falhas_login + 1,
 
 A mensagem de falha é a mesma para conta inexistente, senha errada e conta bloqueada, e o tempo de resposta também (bcrypt contra um hash fictício quando o login não existe). Testes: `test_bloqueio_apos_cinco_falhas`, `test_limite_de_tentativas_de_login_por_ip`.
 
-### 2.2 Adicionar Criptografia de Cookies de Sessão
+### 2.2 Sessão e token de acesso
 
-**Não se aplica como está escrito:** a API do MUFASA não usa cookie de sessão. O token vai no cabeçalho `Authorization: Bearer`, o que também elimina CSRF por construção. O ponto equivalente é a segurança do token JWT.
+A API do MUFASA não usa cookie de sessão. O token vai no cabeçalho `Authorization: Bearer`, o que também elimina CSRF por construção. O ponto equivalente é a segurança do token JWT.
 
 #### 2.2-A JWT com biblioteca vulnerável e chave previsível
 
@@ -202,9 +200,7 @@ def _chave_forte(cls, v: SecretStr) -> SecretStr:
 
 Além disso: validade de 30 minutos, `jti` revogável em `POST /api/v1/auth/sair`, perfil relido do banco a cada requisição (conta desativada perde acesso na hora) e senha com bcrypt custo 12, limitada a 72 bytes. Testes: `test_token_com_alg_none_e_recusado`, `test_token_expirado_e_recusado`, `test_sair_revoga_o_token`.
 
-### 2.3 Adicionar Índice de Banco de Dados para ID do Cliente Stripe
-
-**Não se aplica:** não há Stripe. O equivalente é a ausência de chaves e índices no banco do B1.
+### 2.3 Chaves, restrições e índices do banco
 
 #### 2.3-A Tabelas do B1 sem chave primária, estrangeira, restrição ou índice
 
@@ -226,9 +222,9 @@ ALTER TABLE alunos ALTER COLUMN necessidade_acessibilidade TYPE BOOLEAN
 
 Os índices que a API usa já estão em `sql/b3_complemento.sql` (índice não altera dado).
 
-### 2.4 Minificar Pacote JavaScript
+### 2.4 Scripts do painel
 
-**Não se aplica:** o back-end não tem JavaScript. Fica para o F1, se o painel for em React. O componente `docs/aviso-armazenamento.html` não depende de nada externo.
+O painel em Streamlit carrega dois scripts próprios, `painel/acessibilidade.js` e `painel/leao.js`, servidos pelo próprio painel, sem CDN. O VLibras só é carregado depois da confirmação da pessoa. O componente `docs/aviso-armazenamento.html` não depende de nada externo.
 
 ### D-1 Dependências com vulnerabilidades conhecidas
 
@@ -252,21 +248,15 @@ Depois de instalar: `pip freeze > requirements.lock`, versionar o lock e rodar `
 
 ---
 
-## Prioridade 3: Questões Críticas de Desempenho (Essa Semana)
+## Prioridade 3: Desempenho e erros de validação
 
-### 3.1 Refatorar `get_dates_with_content/1`
 
-**Não se aplica:** a função não existe neste projeto.
 
-### 3.2 Parar de Rebuscar dates_with_content em Cada Salvar
+### 3.1 Consultas repetidas por aluno
 
-**Não se aplica:** não há diário nem fluxo de salvamento desse tipo.
+O risco seria a listagem de alunos calcular o score aluno por aluno. O B3 evita isso: `GET /api/v1/alunos` traz o nível da última avaliação gravada numa única consulta (`consulta_lista_alunos` em `app/api/consultas.py`), e o cálculo do B2 só roda no detalhe de um aluno.
 
-### 3.3 Corrigir Consultas N+1 em ReviewLive
-
-**Não se aplica:** não há ReviewLive. O risco equivalente seria a listagem de alunos calcular o score aluno por aluno. O B3 evita isso: `GET /api/v1/alunos` traz o nível da última avaliação gravada numa única consulta (`consulta_lista_alunos` em `app/api/consultas.py`), e o cálculo do B2 só roda no detalhe de um aluno.
-
-#### 3.3-A Erro de validação devolve o valor enviado, inclusive a senha
+#### 3.1-A Erro de validação devolve o valor enviado, inclusive a senha
 
 1. **Severidade:** Média
 2. **Localização:** comportamento padrão do FastAPI, que seria herdado pelo `app/main.py` do guia
@@ -293,7 +283,7 @@ Testes: `test_erro_de_validacao_nao_ecoa_a_senha`, `test_erro_500_nao_expoe_pilh
 
 ## Prioridade 4: Questões Médias (Esse Mês)
 
-### 4.1 Adicionar Cabeçalhos de Políticas de Segurança de Conteúdo
+### 4.1 Cabeçalhos de segurança e CSP
 
 #### 4.1-A Sem CSP e demais cabeçalhos de segurança
 
@@ -313,9 +303,7 @@ resposta.headers["Cache-Control"] = "no-store"
 
 Teste: `test_saude_e_cabecalhos_de_seguranca`.
 
-### 4.2 Remover CDN do Tailwind da Produção
-
-**Não se aplica:** não há Tailwind. O equivalente está abaixo.
+### 4.2 Recursos de terceiros
 
 #### 4.2-A `/docs` carrega o Swagger UI de CDN externa
 
@@ -330,7 +318,7 @@ app = FastAPI(docs_url="/docs" if docs else None, redoc_url=None,
               openapi_url="/openapi.json" if docs else None)
 ```
 
-### 4.3 Adicionar Registro de Auditoria
+### 4.3 Trilha de auditoria
 
 #### 4.3-A Nenhuma trilha de acesso
 
@@ -351,9 +339,7 @@ def registrar(request, operacao, resultado, *, usuario=None, id_aluno_alvo=None)
 
 No banco, a tabela é só de inserção: o perfil `mufasa_api` não tem `UPDATE` nem `DELETE`, e um gatilho recusa alteração (`sql/b3_complemento.sql`). Senha, token e valores de dado pessoal não entram no registro.
 
-### 4.4 Validar IDs de Projetos nas Preferências
-
-**Não se aplica literalmente:** não há projetos nem preferências. O equivalente é a validação dos identificadores que chegam à API e ao B2.
+### 4.4 Validação dos identificadores que chegam à API e ao cálculo
 
 #### 4.4-A B2 aceita risco "pronto" injetado no dicionário de entrada
 
@@ -392,7 +378,7 @@ Matricula = Annotated[str, Path(pattern=PADRAO_MATRICULA)]
 
 Quando o B1 adotar a matrícula oficial, remover `|ALU\d{4}`. Teste: `test_matricula_maliciosa_ou_fora_do_formato_e_rejeitada`.
 
-### 4.5 Análise Segura de Inteiros
+### 4.5 Valores numéricos fora de faixa e escalas
 
 #### 4.5-A B2 aceita NaN, infinito e valores fora de faixa
 
@@ -482,13 +468,13 @@ Melhor ainda: o B1 adotar o formato do SRS (`CRITICO`) no `CHECK`.
 
 ## Prioridade 5: Melhorias a Longo Prazo
 
-### 5.1 Implementar Camada de Cache ETS
+### 5.1 Limitador em memória
 
-**Não se aplica:** ETS é do Erlang/Elixir. O ponto equivalente: o limitador de requisições do B3 fica em memória de um processo. Com mais de um worker do uvicorn, cada um conta separado. Para produção, trocar `LimitadorJanela` por Redis (`INCR` com `EXPIRE`).
+O limitador de requisições do B3 fica em memória de um processo. Com mais de um worker do uvicorn, cada um conta separado. Para produção, trocar `LimitadorJanela` por Redis (`INCR` com `EXPIRE`).
 
-### 5.2 Busca de Texto Completo PostgreSQL
+### 5.2 Busca por nome
 
-**Não se aplica hoje:** não há busca por nome. Se o F1 pedir, a busca deve continuar parametrizada e escapar os curingas do `LIKE`:
+Hoje não há busca livre por nome no banco. Se o F1 pedir, a busca deve continuar parametrizada e escapar os curingas do `LIKE`:
 
 ```python
 BUSCA_POR_NOME = text("""
@@ -502,7 +488,7 @@ conexao.execute(BUSCA_POR_NOME, {"id_curso": usuario.id_curso, "padrao": f"%{ter
 
 Com volume grande, usar a extensão `pg_trgm` com índice GIN.
 
-### 5.3 Paginando Entradas do Diário
+### 5.3 Paginação das listagens
 
 #### 5.3-A Listagens sem paginação
 
@@ -511,7 +497,7 @@ Com volume grande, usar a extensão `pg_trgm` com índice GIN.
 3. **Descrição da Falha:** uma listagem sem limite devolve os 1.000 alunos de uma vez: exposição maior que a necessária e consulta pesada repetível (negação de serviço barata).
 4. **Sugestão de Correção:** em `app/api/esquemas.py`, limite padrão de 25 e máximo de 200, com `LIMIT :limite OFFSET :deslocamento` parametrizado. Teste: `test_filtros_maliciosos_sao_rejeitados` (`limite=1000` recusado).
 
-### 5.4 Mover Todos os Segredos para Variáveis de Ambiente
+### 5.4 Segredos fora do código
 
 #### 5.4-A Segredos e artefatos no material entregue
 

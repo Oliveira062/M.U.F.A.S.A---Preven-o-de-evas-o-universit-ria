@@ -106,3 +106,36 @@ Aplicar em cada tela antes de considerar a tarefa pronta:
 - [ ] Zoom de 200% sem perder conteúdo nem gerar rolagem horizontal
 - [ ] Teste real com NVDA (Windows) ou VoiceOver (macOS/iOS), além de uma ferramenta automática (axe DevTools ou Lighthouse). Ferramenta automática sozinha encontra só parte dos problemas.
 - [ ] Linguagem simples: frases curtas, sem sigla sem explicação, sem jargão técnico para o aluno
+
+## Versão 1.3.0 (05/12/2026): o que mudou e teste com leitor de tela
+
+**Feito no painel**
+
+- Todo gráfico (Plotly) tem "Ver como tabela" logo abaixo, com os mesmos números em uma tabela com cabeçalho. Vale para o painel, a ficha (histórico e linha do tempo da intervenção), relatórios, simulação e o gráfico do cruzamento no assistente.
+- Modo escuro com os tons do Figma, ligado por uma chave na barra superior. Os textos principais ficam em creme `#F5EBD3` sobre `#1E1812` e `#2A221A`.
+- Celular: alvos de toque com pelo menos 44 px, campos com fonte de 16 px (o iPhone não dá zoom sozinho), menu lateral que abre por um botão e tabelas que viram cartões.
+- Tour de primeiro acesso: funciona pelo teclado (setas, Enter e Esc), tem botão "Pular tour", o balão é `role="dialog"` com título e respeita "reduzir movimento".
+- Avisos rápidos (toasts) não substituem mensagens de erro: erro continua na página, perto do campo.
+
+**Teste real com NVDA e TalkBack: não executado**
+
+O ambiente de construção não tem Windows, Android nem saída de áudio, então o teste com leitor de tela real **não foi feito**. O protocolo abaixo está pronto para alguém da equipe rodar antes da apresentação e anotar o resultado na tabela.
+
+Preparação: NVDA 2024 ou mais novo no Windows com Chrome ou Firefox; TalkBack num Android com Chrome. Usar o login `admin` / `admin` e escolher o perfil.
+
+| # | Tarefa | Leitor | O que precisa acontecer | Resultado |
+|---|---|---|---|---|
+| 1 | Entrar como Aluno (com o segundo fator) | NVDA | Cada campo é anunciado com o rótulo; o erro de senha é lido | |
+| 2 | Navegar pelo menu lateral com Tab e pelos títulos com H | NVDA | Itens com nome; títulos em ordem (h1, h2) | |
+| 3 | Abrir a fila de alertas e ouvir uma linha | NVDA | Nome, nível em texto ("Crítico"), prazo e responsável | |
+| 4 | Abrir "Ver como tabela" de um gráfico | NVDA | O expansor é anunciado como botão e a tabela tem cabeçalhos | |
+| 5 | Registrar uma ação num alerta | NVDA | O aviso "Ação registrada" é lido (região viva do toast) | |
+| 6 | Fazer uma pergunta ao assistente | NVDA | A resposta nova é lida sem precisar procurar | |
+| 7 | Avaliar a resposta com 👍 | NVDA | Os botões têm nome ("útil", "não útil") | |
+| 8 | Fazer o tour com o teclado | NVDA | O balão é lido como diálogo; Esc fecha | |
+| 9 | Entrar como Aluno no celular e abrir "Meus indicadores" | TalkBack | Arrastar o dedo lê os cartões em ordem; botões de 44 px | |
+| 10 | Abrir o menu pelo botão ☰ no celular e trocar de tela | TalkBack | O botão tem nome e o menu fecha ao escolher | |
+| 11 | Ligar o modo escuro e repetir a tarefa 3 | NVDA | Nada some; o foco continua visível | |
+| 12 | Zoom de 200% no computador | — | Sem rolagem horizontal e sem texto cortado | |
+
+Problema encontrado: anotar a tela, o passo, o que foi lido e o que deveria ter sido lido, e abrir a correção.
