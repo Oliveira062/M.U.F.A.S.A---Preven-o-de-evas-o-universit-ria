@@ -59,6 +59,13 @@ Primeiro passo, Semana perfeita, Mês perfeito, Madrugador, Voltou com tudo, Ped
 
 A API recusa (422) qualquer item ainda bloqueado.
 
+## Turmas e ranking (versão 1.5.0)
+
+- **Turma contra turma:** percentual de prazos do mês cumpridos no prazo, por turma do curso. Só contam prazos já vencidos ou já entregues, para uma entrega que vence amanhã não derrubar a turma. Turmas com menos alunos que o mínimo do grupo (parâmetro `MINIMO_GRUPO`, 5) não aparecem. O aluno vê o top 10 do curso e a posição das próprias turmas. No começo do mês, enquanto não há prazo vencido, aparece o resultado fechado do mês anterior.
+- **Meta Alcateia:** turma que fecha o mês com 85% ou mais de entregas no prazo dá a conquista "Alcateia" e o título "da Alcateia" a todos os alunos dela.
+- **Ranking da temporada:** opcional. O aluno entra com um apelido de 3 a 20 caracteres, sem nome, matrícula ou palavrão, e pode sair quando quiser (o apelido é apagado). Mostra o top 10 e as 2 posições acima e abaixo do aluno, pelo XP ganho na temporada. Só aparece com 5 participantes ou mais no curso. Menores de 18 anos e alunos com vínculo encerrado ficam fora.
+- **Visão da equipe ("Jornada nas turmas"):** docente vê as suas turmas, coordenação as do curso e direção todas. Mostra apenas o percentual no prazo do mês e do anterior, a variação e quantos alunos estão na Jornada. Ninguém da equipe vê XP, nível, apelido ou ranking de um aluno.
+
 ## Onde está no código
 
 | Parte | Arquivo |
@@ -66,12 +73,13 @@ A API recusa (422) qualquer item ainda bloqueado.
 | Regras puras (XP, níveis, ofensiva, conquistas, missões, cosméticos) | `app/jornada/regras.py` |
 | Leitura e gravação no banco | `app/jornada/servico.py` |
 | Rodada diária e avisos no sino | `app/jornada/diaria.py`, chamada pelo serviço de cálculo |
-| Rotas | `app/api/rotas_jornada.py`: `GET /api/v1/aluno/jornada`, `POST /semana`, `POST /visto`, `PUT /visual`, `PUT /preferencias` |
-| Banco | `sql/migracoes/016_jornada_do_leao.sql` |
-| Tela | `painel/paginas/jornada.py` e o desenho do leão em `painel/jornada_visual.py` |
+| Rotas | `app/api/rotas_jornada.py`: `GET /api/v1/aluno/jornada`, `POST /semana`, `POST /visto`, `PUT /visual`, `PUT /preferencias`, `GET /turmas`, `GET` e `PUT /ranking`; equipe: `GET /api/v1/jornada/turmas` |
+| Turmas, Alcateia e ranking | `app/jornada/turmas.py` |
+| Banco | `sql/migracoes/016_jornada_do_leao.sql` e `017_jornada_turmas_e_ranking.sql` |
+| Telas | `painel/paginas/jornada.py` (aluno e "Jornada nas turmas" da equipe) e o desenho do leão em `painel/jornada_visual.py` |
 | Testes | `testes/teste_jornada.py` |
 
 ## Próximas fases (ainda não feitas)
 
-- **Fase 2:** turma contra turma por percentual de entregas no prazo (só turmas com 5 alunos ou mais), meta coletiva "Alcateia", ranking individual opcional com apelido (top 10 e as 2 posições perto do aluno, menores de 18 fora), visão agregada para docente e coordenação e aviso por e-mail.
-- **Fase 3:** minigame de batalha (classes, itens, vida, mana e magias, todos equilibrados: o XP libera só visuais e variedade, decidido pelo João), certificado por nível, app Android e entregas reais vindas do Open LMS.
+- **Restante da Fase 2:** aviso por e-mail.
+- **Fase 3:** Arena da Savana, RPG de turnos offline com equipamentos e bosses (desenho em revisão com o João; o desempenho libera só variedade e visual, nunca força), certificado por nível, app Android e entregas reais vindas do Open LMS.

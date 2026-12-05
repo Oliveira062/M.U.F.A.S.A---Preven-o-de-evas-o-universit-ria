@@ -230,6 +230,92 @@ def _visual(j):
                "conquistas para liberar mais.")
 
 
+def _barra_pct(pct, meta):
+    c = ui.COR
+    cor = c["okFg"] if pct >= meta else c["gold"]
+    return (f'<div style="position:relative;height:12px;border-radius:999px;background:{c["cream"]};min-width:120px">'
+            f'<span style="position:absolute;left:0;top:0;bottom:0;width:{pct}%;border-radius:999px;background:{cor}">'
+            f'</span><span style="position:absolute;left:{meta}%;top:-3px;bottom:-3px;width:2px;background:{c["text2"]}" '
+            f'title="Meta Alcateia: {meta}%"></span></div>')
+
+
+def _turmas():
+    t = cliente.chamar("GET", "/api/v1/aluno/jornada/turmas")
+    c = ui.COR
+    if t.get("mes_anterior"):
+        st.caption(f"O mês atual ainda não tem prazos vencidos suficientes. Mostrando o resultado fechado de {t['mes']}.")
+    if t["minhas"]:
+        for m in t["minhas"]:
+            if t.get("mes_anterior"):
+                falta = "Meta Alcateia batida nesse mês." if m["meta"] else f"Fechou abaixo da meta de {t['meta']}%."
+            else:
+                falta = "Meta Alcateia batida! Todos ganham a conquista no fim do mês." if m["meta"] else \
+                    f"Faltam {t['meta'] - m['pct']} pontos para a meta Alcateia ({t['meta']}%)."
+            st.markdown(
+                f'<div class="mf-jr-missao"><div class="txt"><b>{html.escape(m["turma"])}</b>'
+                f'<div class="mf-jr-sub" style="font-size:13px">{m["posicao"]}º de {t["total"]} turmas · {falta}</div>'
+                f'<div style="margin-top:6px">{_barra_pct(m["pct"], t["meta"])}</div></div>'
+                f'<div class="xp" style="color:{c["deep"]};font-size:20px">{m["pct"]}%</div></div>',
+                unsafe_allow_html=True)
+    else:
+        st.caption("Suas turmas ainda não têm entregas suficientes neste mês para entrar no ranking.")
+    if t["suprimidas"]:
+        st.caption(f"{t['suprimidas']} turma(s) sua(s) com menos de {t['minimo']} alunos não aparecem, para proteger "
+                   "quem está nelas.")
+    if t["ranking"]:
+        ui.titulo_painel(f"Top 10 do curso em {t['mes']}")
+        linhas = [[f"<b>{x['posicao']}º</b>", html.escape(x["turma"]) + (" <b>(sua)</b>" if x["minha"] else ""),
+                   _barra_pct(x["pct"], t["meta"]), f"<b>{x['pct']}%</b>"] for x in t["ranking"]]
+        ui.grade(["", "Turma", "Entregas no prazo", "%"], linhas, rotulo="Ranking de turmas")
+    st.caption("Ajude a turma: lembrar um colega do prazo vale mais que qualquer ranking.")
+
+
+def _ranking():
+    rk = cliente.chamar("GET", "/api/v1/aluno/jornada/ranking")
+    c = ui.COR
+    if rk["menor"]:
+        ui.aviso("Ranking só para maiores de 18", "Para proteger estudantes menores de idade, você participa só do "
+                 "ranking de turmas. Sua Jornada continua valendo tudo.", "shield")
+    else:
+        with st.container(key="jr_ranking_form"):
+            a, b = st.columns([3, 2], vertical_alignment="bottom")
+            with a:
+                apelido = st.text_input("Seu apelido no ranking", value=rk.get("apelido") or "", max_chars=20,
+                                        placeholder="Ex.: Juba Veloz",
+                                        help="Não use seu nome, matrícula ou algo que identifique você.")
+            with b:
+                if rk["participa"]:
+                    if st.button("Sair do ranking", key="jr_sair_rk", width="stretch"):
+                        cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": False})
+                        sessao.avisar("Você saiu do ranking. Seu apelido foi apagado.")
+                        st.rerun()
+                else:
+                    if st.button("Participar", type="primary", key="jr_entrar_rk", width="stretch"):
+                        try:
+                            cliente.put("/api/v1/aluno/jornada/ranking", json={"participar": True, "apelido": apelido})
+                            sessao.avisar("Você entrou no ranking!")
+                            st.rerun()
+                        except cliente.ErroAPI as erro:
+                            st.error(erro.mensagem)
+    if not rk["visivel"]:
+        st.caption(f"O ranking aparece quando houver pelo menos 5 participantes no curso. Agora: {rk['participantes']}.")
+        return
+
+    def linha(x):
+        destaque = f"background:{c['goldSoft']};" if x["eu"] else ""
+        return (f'<div class="mf-jr-missao" style="{destaque}padding:8px 14px">'
+                f'<b style="width:34px">{x["posicao"]}º</b>{jv.leao_svg(x["visual"] or {}, 44, x["apelido"], False)}'
+                f'<div class="txt"><b>{html.escape(x["apelido"])}</b>{" (você)" if x["eu"] else ""}'
+                f'<div class="mf-jr-sub" style="font-size:12.5px">Nível {x["nivel"]}</div></div>'
+                f'<div class="xp" style="color:{c["deep"]}">{x["xp"]} XP</div></div>')
+
+    st.caption(f"Temporada {rk['temporada']} · {rk['participantes']} participantes · XP ganho na temporada")
+    st.markdown("".join(linha(x) for x in rk["top"]), unsafe_allow_html=True)
+    if rk["vizinhos"]:
+        st.markdown('<div class="mf-jr-sub" style="text-align:center;margin:4px 0">· · ·</div>'
+                    + "".join(linha(x) for x in rk["vizinhos"]), unsafe_allow_html=True)
+
+
 def _progresso(j):
     p = j["progresso"]
     a, b = st.columns(2)
@@ -286,7 +372,8 @@ def pagina():
     _festa(j)
     with ui.secao():
         _heroi(j)
-    abas = st.tabs(["Esta semana", "Conquistas", "Visual do leão", "Meu progresso", "Como funciona"])
+    abas = st.tabs(["Esta semana", "Conquistas", "Visual do leão", "Turmas e ranking", "Meu progresso",
+                    "Como funciona"])
     with abas[0]:
         with ui.secao("Missões da semana", "Pensadas para o seu momento. Cumpra e ganhe XP."):
             _missoes(j)
@@ -301,9 +388,15 @@ def pagina():
         with ui.secao():
             _visual(j)
     with abas[3]:
+        with ui.secao("Turma contra turma", "Percentual de entregas no prazo neste mês. Sem nomes: só turmas com "
+                      "5 alunos ou mais."):
+            _turmas()
+        with ui.secao("Ranking da temporada", "Opcional, com apelido. Mostra só o top 10 e quem está perto de você."):
+            _ranking()
+    with abas[4]:
         with ui.secao():
             _progresso(j)
-    with abas[4]:
+    with abas[5]:
         with ui.secao():
             _como_funciona(j)
 
@@ -335,3 +428,49 @@ def cartao_inicio():
         with d:
             if ui.texto_link("Abrir", "jr_abrir_inicio"):
                 ui.ir("jornada")
+
+
+ESCOPO_EQUIPE = {"DOCENTE": "das suas turmas", "COORDENACAO": "das turmas do curso", "DIRECAO": "de todas as turmas"}
+
+
+def _variacao(v):
+    if v is None:
+        return ui.txt(None)
+    c = ui.COR
+    if v > 0:
+        return f'<b style="color:{c["okFg"]}">▲ {v}</b>'
+    if v < 0:
+        return f'<b style="color:{c["errFg"]}">▼ {-v}</b>'
+    return "="
+
+
+def equipe():
+    perfil = st.session_state.get("perfil", "")
+    ui.cabecalho("Jornada nas turmas", f"Entregas no prazo {ESCOPO_EQUIPE.get(perfil, 'das turmas')} neste mês e no "
+                 "anterior, para apoiar quem precisa.", "Jornada do Leão")
+    ui.aviso("Só números da turma", "A equipe não vê XP, nível, ranking nem apelido de nenhum aluno. Turmas com menos "
+             "de 5 alunos ficam de fora.", "lock")
+    v = cliente.chamar("GET", "/api/v1/jornada/turmas")
+    with ui.secao(f"Resumo de {v['mes']}"):
+        ui.resumo([("Turmas", len(v["turmas"]), "neutro"),
+                   ("Média no prazo", "—" if v["media"] is None else f"{v['media']}%", "neutro"),
+                   (f"Na meta Alcateia ({v['meta']}%)", v["na_meta"], "ok"),
+                   ("Abaixo de 60%", sum(1 for t in v["turmas"] if t["pct_mes"] is not None and t["pct_mes"] < 60),
+                    "alerta")])
+    with ui.secao("Turmas", "Ordenadas pelo percentual do mês. A linha marca a meta Alcateia."):
+        if not v["turmas"]:
+            st.caption("Ainda não há entregas suficientes para mostrar.")
+        else:
+            linhas = [[html.escape(t["turma"]) + (" " + ui.pilula("Alcateia", ui.COR["okBg"], ui.COR["okFg"])
+                                                  if t["meta"] else ""),
+                       ui.txt(t["alunos"]),
+                       _barra_pct(t["pct_mes"] or 0, v["meta"]) if t["pct_mes"] is not None else ui.txt(None),
+                       ui.txt(None if t["pct_mes"] is None else f"{t['pct_mes']}%"),
+                       ui.txt(None if t["pct_anterior"] is None else f"{t['pct_anterior']}%"),
+                       _variacao(t["variacao"]), ui.txt(t["na_jornada"])] for t in v["turmas"]]
+            ui.grade(["Turma", ("Alunos", "d"), "No prazo", ("Mês", "d"), ("Anterior", "d"), ("Variação", "d"),
+                      ("Na Jornada", "d")], linhas,
+                     "Na Jornada = alunos da turma com XP que não esconderam a Jornada. Só contam prazos já vencidos ou entregues.",
+                     "Jornada nas turmas")
+        if v["suprimidas"]:
+            st.caption(f"{v['suprimidas']} turma(s) com menos de {v['minimo']} alunos não aparecem (LGPD).")

@@ -95,6 +95,10 @@ Cada parte é um processo separado. Se uma cair, só ela para e é reiniciada; a
 
 Segundo fator no login do aluno, situação da matrícula, tabela socioeconômica cifrada, ficha em PDF e linha do tempo da intervenção, painel "o que mudou desde ontem", tela Turmas e professores, mais profissionais no núcleo de apoio, modo escuro, layout de celular, tour, Ajuda, avaliação e histórico do assistente e proxy HTTPS. Migrações 012 a 015. Lista completa no `CHANGELOG.md`.
 
+## Etapa 7 — Versões 1.4.0 e 1.5.0: Jornada do Leão (05/12/2026)
+
+Gamificação do portal do aluno: XP por hábito (nunca por nota), níveis, ofensiva semanal com perdão, missões da semana, conquistas e visual do leão (1.4.0, migração 016). Depois, turma contra turma, meta coletiva Alcateia, ranking opcional por apelido e a tela "Jornada nas turmas" para a equipe (1.5.0, migração 017). Detalhes em `docs/09_JORNADA_DO_LEAO.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |
@@ -105,4 +109,5 @@ Segundo fator no login do aluno, situação da matrícula, tabela socioeconômic
 | Chatbot (F2) | `app/chatbot/`, `app/main_chat.py`, `sql/chatbot.sql` |
 | Painel (F1) | `painel/` |
 | Operação e evolução | `scripts/`, `sql/migracoes/`, `docker-compose.yml`, `Dockerfile` |
+| Jornada do Leão | `app/jornada/`, `app/api/rotas_jornada.py`, `painel/paginas/jornada.py`, `painel/jornada_visual.py` |
 | Testes | `testes/` |

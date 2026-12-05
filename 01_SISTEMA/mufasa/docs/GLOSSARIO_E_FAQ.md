@@ -32,6 +32,7 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 
 - **O que é "O que mudou desde ontem"?** Mostra quem subiu de faixa, quem saiu de Crítico e quais alertas venceram nas últimas 24 horas.
 - **Por que há alertas sem responsável?** Cada pessoa do NAE tem um teto de alertas abertos (parâmetro TETO_ALERTAS_RESPONSAVEL). Quando todos chegam ao teto, o alerta espera na fila.
+- **Jornada nas turmas:** no menu, veja o percentual de entregas no prazo de cada turma neste mês e no anterior. Não mostra XP nem nome de aluno; turmas com menos de 5 alunos ficam de fora.
 
 ### Núcleo de apoio (NAE)
 
@@ -49,6 +50,7 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 1. Em "Minhas turmas", veja quem está em risco em cada turma.
 2. Se discordar da classificação de um aluno, marque a divergência com uma justificativa.
 3. Você pode registrar uma ação pedagógica no alerta do aluno.
+- **Jornada nas turmas:** no menu, veja o percentual de entregas no prazo de cada turma neste mês e no anterior. Não mostra XP nem nome de aluno; turmas com menos de 5 alunos ficam de fora.
 
 ### Setor financeiro
 
@@ -59,6 +61,7 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 
 1. O painel institucional mostra só números agregados; grupos com menos de 5 alunos ficam ocultos.
 2. Use "Turmas e professores" para ver onde o risco está concentrado.
+- **Jornada nas turmas:** no menu, veja o percentual de entregas no prazo de cada turma neste mês e no anterior. Não mostra XP nem nome de aluno; turmas com menos de 5 alunos ficam de fora.
 
 ### Aluno
 
@@ -72,7 +75,7 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 - **Meu nível está Alto. E agora?** É um convite para conversar. Veja os fatores em "Meus indicadores" e, se quiser, peça apoio. Ninguém é punido pelo nível.
 - **Perdi o celular do autenticador.** Use um dos códigos de recuperação guardados na ativação. Sem eles, peça à administração para redefinir o segundo fator.
 
-- **Jornada do Leão:** no menu, ganhe XP entregando no prazo, mantendo a frequência e cumprindo as missões da semana. Suba de nível e libere visuais para o seu leão. Nota não dá XP e só você vê a sua Jornada.
+- **Jornada do Leão:** no menu, ganhe XP entregando no prazo, mantendo a frequência e cumprindo as missões da semana. Suba de nível e libere visuais para o seu leão. Nota não dá XP e só você vê a sua Jornada. Na aba "Turmas e ranking" você vê como a sua turma está nas entregas no prazo e, se tiver 18 anos ou mais, pode entrar no ranking com um apelido.
 
 ### Administração técnica
 

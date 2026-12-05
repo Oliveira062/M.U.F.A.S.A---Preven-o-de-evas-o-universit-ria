@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.jornada import regras as r
+from app.jornada import turmas as tm
 
 ATIVIDADES = text("""
     SELECT a.id_atividade, a.titulo, a.prazo_em, a.entregue_em, m.nome AS disciplina
@@ -106,7 +107,8 @@ def ativo(conexao: Connection, id_aluno: str) -> bool:
     return situacao in (None, "ATIVO")
 
 
-def sincronizar(conexao: Connection, id_aluno: str, hoje: date, frequencia_minima: float) -> dict:
+def sincronizar(conexao: Connection, id_aluno: str, hoje: date, frequencia_minima: float,
+                minimo_grupo: int = 5) -> dict:
     agora = _agora()
     conexao.execute(CRIAR_ESTADO, {"id_aluno": id_aluno, "visual": json.dumps(r.VISUAL_PADRAO)})
     antes = dict(conexao.execute(ESTADO, {"id_aluno": id_aluno}).mappings().first())
@@ -145,7 +147,8 @@ def sincronizar(conexao: Connection, id_aluno: str, hoje: date, frequencia_minim
 
     existentes = _eventos(conexao, id_aluno)
     melhor = max(ofensiva.melhor, antes["melhor_ofensiva"])
-    obtidas = r.conquistas_obtidas(ofensiva.semanas, existentes, d["agendamentos"], melhor)
+    obtidas = r.conquistas_obtidas(ofensiva.semanas, existentes, d["agendamentos"], melhor,
+                                   tm.alcateia(conexao, id_aluno, hoje, minimo_grupo))
     novas = []
     for codigo in sorted(obtidas):
         if conexao.execute(INSERIR_CONQUISTA, {"id_aluno": id_aluno, "codigo": codigo, "agora": agora}).scalar():
@@ -249,6 +252,8 @@ def montar_resposta(conexao: Connection, id_aluno: str, sinc: dict, hoje: date) 
         "tabela_xp": [{"acao": a, "xp": x} for a, x in r.TABELA_XP],
         "teto_diario": r.TETO_DIARIO,
         "oculta": estado["oculta"],
+        "apelido": estado.get("apelido"),
+        "no_ranking": estado.get("no_ranking", False),
         "novidades": novidades,
     }
 
@@ -257,8 +262,9 @@ def marcar_visto(conexao: Connection, id_aluno: str, nivel: int) -> None:
     conexao.execute(MARCAR_VISTO, {"id_aluno": id_aluno, "agora": _agora(), "nivel": nivel})
 
 
-def salvar_visual(conexao: Connection, id_aluno: str, pedido: dict, hoje: date, frequencia_minima: float) -> dict:
-    sinc = sincronizar(conexao, id_aluno, hoje, frequencia_minima)
+def salvar_visual(conexao: Connection, id_aluno: str, pedido: dict, hoje: date, frequencia_minima: float,
+                  minimo_grupo: int = 5) -> dict:
+    sinc = sincronizar(conexao, id_aluno, hoje, frequencia_minima, minimo_grupo)
     conquistas = {x["codigo"] for x in conexao.execute(CONQUISTAS, {"id_aluno": id_aluno}).mappings()}
     recusados = []
     for cat, escolhido in pedido.items():
@@ -286,6 +292,7 @@ def dados_da_jornada(conexao: Connection, id_aluno: str) -> dict:
     return {
         "xp_total": estado["xp_total"], "nivel": estado["nivel"], "ofensiva": estado["ofensiva"],
         "melhor_ofensiva": estado["melhor_ofensiva"], "visual": estado["visual"], "oculta": estado["oculta"],
+        "apelido": estado.get("apelido"), "no_ranking": estado.get("no_ranking"),
         "conquistas": [{"codigo": x["codigo"], "obtida_em": x["obtida_em"].isoformat()}
                        for x in conexao.execute(CONQUISTAS, p).mappings()],
         "eventos": [{"descricao": e["descricao"], "xp": e["xp"], "data": e["ocorrido_em"].isoformat()}

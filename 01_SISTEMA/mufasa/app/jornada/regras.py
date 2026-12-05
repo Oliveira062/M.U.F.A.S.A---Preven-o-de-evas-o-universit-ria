@@ -50,6 +50,7 @@ CONQUISTAS = {
     "PRESENCA_DE_FERRO": ("Presença de ferro", "Quatro semanas com a frequência em dia.", "escudo"),
     "RUGIDO_CONSTANTE": ("Rugido constante", "Chegou a 8 semanas de ofensiva.", "chama"),
     "PLANEJADOR": ("Planejador", "Abriu “Minha semana” em 4 semanas diferentes.", "mapa"),
+    "ALCATEIA": ("Alcateia", "Uma turma sua passou de 85% de entregas no prazo em um mês. Conquista de todos.", "alcateia"),
 }
 
 CATEGORIAS_VISUAL = {
@@ -102,6 +103,7 @@ COSMETICOS = {
         ("coracao_valente", "Coração valente", ("conquista", "PEDIU_AJUDA")),
         ("incansavel", "Incansável", ("conquista", "RUGIDO_CONSTANTE")),
         ("estrategista", "Estrategista", ("conquista", "PLANEJADOR")),
+        ("alcateia", "Alcateia unida", ("conquista", "ALCATEIA")),
         ("lenda", "Lenda da savana", ("nivel", 5)),
     ],
 }
@@ -287,7 +289,7 @@ def calcular_ofensiva(atividades: list[dict], protegidas: set, hoje: date) -> Of
 
 
 def conquistas_obtidas(semanas: list[Semana], eventos: list[dict], agendamentos: list[dict],
-                       melhor_ofensiva: int) -> set:
+                       melhor_ofensiva: int, alcateia: bool = False) -> set:
     tipos = [e["tipo"] for e in eventos]
     obtidas = set()
     if any(e["xp"] > 0 for e in eventos if e["tipo"] != "CONQUISTA"):
@@ -319,6 +321,8 @@ def conquistas_obtidas(semanas: list[Semana], eventos: list[dict], agendamentos:
         obtidas.add("PLANEJADOR")
     if melhor_ofensiva >= 8:
         obtidas.add("RUGIDO_CONSTANTE")
+    if alcateia:
+        obtidas.add("ALCATEIA")
     return obtidas
 
 
