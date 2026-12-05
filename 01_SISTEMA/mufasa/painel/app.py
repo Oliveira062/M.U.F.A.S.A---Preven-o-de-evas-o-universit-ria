@@ -21,7 +21,7 @@ import rodape
 import sessao
 import ui
 from paginas import (acesso, admin, ajuda, aluno, alertas, comum, coordenacao, docente, encarregado, financeiro,
-                     gestao, nae, simulacao)
+                     gestao, jornada, nae, simulacao)
 
 MODO_SIMULACAO = os.environ.get("MUFASA_SIMULACAO", "").strip().lower() in ("1", "true", "sim")
 
@@ -96,6 +96,7 @@ def paginas_do_perfil(perfil: str):
     elif perfil == "ALUNO":
         menu = [(P(aluno.hub, title="Início", url_path="inicio", default=True), "house"),
                 (P(aluno.indicadores, title="Meus indicadores", url_path="indicadores"), "chart-line"),
+                (P(jornada.pagina, title="Jornada do Leão", url_path="jornada"), "zap"),
                 (P(aluno.apoio, title="Apoio", url_path="apoio"), "hand-heart"),
                 (assistente, "sparkles"),
                 (P(aluno.privacidade, title="Meu perfil e privacidade", url_path="privacidade"), "shield")]

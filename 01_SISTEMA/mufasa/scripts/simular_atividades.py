@@ -81,6 +81,9 @@ def simular(url: str, refazer: bool = False, hoje: date | None = None, falar=pri
             return 1
         if refazer:
             c.execute(text("DELETE FROM atividades_aluno WHERE simulada"))
+            if c.execute(text("SELECT to_regclass('public.jornada_eventos')")).scalar() is not None:
+                c.execute(text("TRUNCATE jornada_eventos, jornada_missoes, jornada_conquistas, jornada_lembretes, "
+                               "jornada_aluno, jornada_execucoes"))
         elif c.execute(text("SELECT EXISTS (SELECT 1 FROM atividades_aluno)")).scalar():
             falar("atividades ja existem: nada a fazer (use --refazer para gerar de novo)")
             return 0

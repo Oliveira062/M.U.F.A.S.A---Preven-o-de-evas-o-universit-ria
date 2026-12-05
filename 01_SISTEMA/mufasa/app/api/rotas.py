@@ -18,6 +18,7 @@ from app.api.auth import (VERSAO_TERMO, Usuario, conferir_senha, emitir_token, e
                           obter_carga_token, obter_usuario_atual)
 from app.api.cifra import ChaveIndisponivel, decifrar
 from app.api.banco import obter_conexao
+from app.jornada.servico import dados_da_jornada
 from app.api.erros import MSG_ACESSO_NEGADO, erro_http
 from app.api.esquemas import (AVISO_METODOLOGICO, AlunoResumo, Consentimento, FiltroAuditoria, FiltroPagina,
                               FiltrosLista, GrupoAgregado, Matricula, PaginaAlunos, PedidoConsentimento,
@@ -344,6 +345,7 @@ def meus_dados(request: Request, usuario: Usuario = Depends(exigir_perfis(ALUNO)
         "scores_calculados": [linha_json(a) for a in scores],
         "avaliacoes_de_risco_b1": [linha_json(a) for a in avaliacoes],
         "consentimentos": [linha_json(c) for c in consent],
+        "jornada_do_leao": dados_da_jornada(conexao, id_aluno),
     }
 
 

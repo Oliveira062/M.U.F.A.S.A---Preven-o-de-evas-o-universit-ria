@@ -35,6 +35,7 @@ Usamos só os dados necessários para a finalidade de apoio à permanência estu
 | Dados de saúde (sensíveis) | saúde física e mental declarada | Calcular o nível de risco, **somente se você consentir** | Art. 11, I (consentimento específico e destacado) | Você e o núcleo de apoio |
 | Apoio e acessibilidade (sensíveis) | se pediu apoio psicossocial, se tem necessidade de acessibilidade | Encaminhar o apoio adequado | [art. 11, I ou II, a definir pelo encarregado] | Você e o núcleo de apoio |
 | Registros de acesso | quem acessou, quando, o quê, endereço IP | Segurança e prestação de contas | Art. 7º, II e IX; Marco Civil da Internet, art. 15 | Encarregado de dados |
+| Jornada do Leão (gamificação) | XP, nível, ofensiva, conquistas, missões da semana e o visual escolhido para o leão, calculados a partir de entregas, frequência e atendimentos que o sistema já tem | Incentivar o hábito de cumprir prazos; não entra no cálculo do nível de risco | [art. 7º, IX ou art. 7º, V, a definir pelo encarregado] | Somente você. A equipe não vê o seu XP nem as suas conquistas |
 | Conversas com o chatbot | pergunta (sem CPF, e-mail, telefone e matrícula), resposta, assunto identificado, horário | Responder suas dúvidas, manter o histórico da conversa e registrar tentativas de uso indevido | [art. 7º, IX ou art. 7º, V, a definir pelo encarregado] | Você; encarregado de dados, em caso de apuração |
 
 ### O que não usamos

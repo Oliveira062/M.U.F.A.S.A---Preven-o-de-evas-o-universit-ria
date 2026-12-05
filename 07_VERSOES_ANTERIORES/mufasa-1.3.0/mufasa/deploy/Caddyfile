@@ -1,0 +1,29 @@
+{$MUFASA_DOMINIO:localhost} {
+	tls {$MUFASA_TLS:internal}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle /api/v1/chat* {
+		reverse_proxy chat:8001
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy painel:8501
+	}
+}
+
+http://{$MUFASA_DOMINIO:localhost} {
+	redir https://{host}{uri} permanent
+}

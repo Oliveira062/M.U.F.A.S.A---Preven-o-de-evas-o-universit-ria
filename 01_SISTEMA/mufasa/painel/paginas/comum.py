@@ -447,6 +447,10 @@ def notificacoes():
                             if ui.texto_link("Ver lista", f"g{n['id_notificacao']}"):
                                 cliente.post(f"/api/v1/conta/notificacoes/{n['id_notificacao']}/leitura")
                                 ui.ir("alertas", filtro_fila_vencidos=n["tipo"] == "PRAZO_VENCIDO")
+                        if n["tipo"] == "JORNADA" and st.session_state.get("perfil") == "ALUNO":
+                            if ui.texto_link("Abrir a Jornada", f"j{n['id_notificacao']}"):
+                                cliente.post(f"/api/v1/conta/notificacoes/{n['id_notificacao']}/leitura")
+                                ui.ir("jornada")
                         if n.get("id_alerta") and equipe:
                             if ui.texto_link("Abrir alerta", f"n{n['id_notificacao']}"):
                                 cliente.post(f"/api/v1/conta/notificacoes/{n['id_notificacao']}/leitura")

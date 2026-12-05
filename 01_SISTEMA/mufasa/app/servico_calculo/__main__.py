@@ -27,6 +27,7 @@ from sqlalchemy.engine import Engine, make_url
 
 from app import __version__, relogio
 from app.calculo.parametros import CATALOGO, Parametros, problemas_de_coerencia
+from app.jornada import diaria as jornada_diaria
 from app.registro import configurar_registro
 from app.servico_calculo import consultas_calculo as sql
 from app.servico_calculo.cargas import aplicar_proxima_carga
@@ -118,6 +119,11 @@ def executar() -> int:
                     avisar_prazos_vencidos(conexao)
                     conexao.execute(sql.RESUMO_DIARIO, {"agora": relogio.agora()})
                 ultimo_prazo = agora
+                if not relogio.simulacao_ativa():
+                    try:
+                        jornada_diaria.rodar(engine, relogio.hoje(), float(p["FREQUENCIA_MINIMA"]))
+                    except Exception:
+                        log.exception("falha na rodada diaria da jornada")
             if agora - ultimo_sinal >= INTERVALO_SINAL_S:
                 with engine.begin() as conexao:
                     conexao.execute(sql.SINAL_DE_VIDA, {"agora": datetime.now(timezone.utc),

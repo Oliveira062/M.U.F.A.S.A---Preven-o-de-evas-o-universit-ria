@@ -72,6 +72,8 @@ O mesmo conteúdo aparece no painel, na tela **Ajuda** (menu lateral, todos os p
 - **Meu nível está Alto. E agora?** É um convite para conversar. Veja os fatores em "Meus indicadores" e, se quiser, peça apoio. Ninguém é punido pelo nível.
 - **Perdi o celular do autenticador.** Use um dos códigos de recuperação guardados na ativação. Sem eles, peça à administração para redefinir o segundo fator.
 
+- **Jornada do Leão:** no menu, ganhe XP entregando no prazo, mantendo a frequência e cumprindo as missões da semana. Suba de nível e libere visuais para o seu leão. Nota não dá XP e só você vê a sua Jornada.
+
 ### Administração técnica
 
 1. Acompanhe as cargas de dados e os registros técnicos.
