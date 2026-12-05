@@ -1,3 +1,11 @@
+"""
+Leitura do arquivo .env para os scripts (sem dependencia extra).
+
+Regras do formato: uma variavel por linha (NOME=valor), linhas com # sao
+comentario, aspas simples ou duplas em volta do valor sao removidas. Uma
+variavel ja definida no sistema vale mais que a do arquivo.
+"""
+
 import os
 from pathlib import Path
 
@@ -19,4 +27,6 @@ def carregar_env(caminho: Path | None = None) -> dict:
             lidas[nome.strip()] = valor
     for nome, valor in lidas.items():
         os.environ.setdefault(nome, valor)
+    from app.banco_alvo import aplicar
+    aplicar()
     return lidas

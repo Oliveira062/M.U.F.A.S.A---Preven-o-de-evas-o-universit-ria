@@ -21,8 +21,9 @@
 ## Próximos passos
 
 ### Segurança
-- [ ] Definir o segundo fator de autenticação no login do aluno.
-
+- [ ] Revogar a chave antiga da Groq que circulou na parte F2 e usar só a chave nova.
+- [x] Segundo fator no login do aluno (aplicativo autenticador), na 1.3.0.
+- [ ] Reescrever os títulos de seção da `AUDITORIA_SEGURANCA.md`, que ainda seguem um modelo genérico.
 
 ### Dados e métricas
 - [ ] Alinhar `indicadores.media_atual` com as notas das matrículas do B1.
@@ -34,9 +35,33 @@
 - [ ] Decidir o nome da rota de risco: `/risco` (Guia) ou `/score` (SRS, em uso).
 - [ ] Executar o lote 1 da auditoria de arquitetura (SRE).
 - [ ] Incluir `testserver` na configuração padrão de testes, para que rodem sem ajuste no `.env`.
-- [ ] Integração contínua no GitHub rodando os testes a cada envio.
+- [x] Integração contínua no GitHub rodando os testes a cada envio (`.github/workflows/testes.yml`).
 
 ## Futuro
-- [ ] Publicar o sistema em um servidor, com HTTPS e backups.
+- [ ] Publicar o sistema em um servidor. HTTPS (proxy Caddy) e backups já estão prontos no Docker.
+- [ ] Rodar o protocolo de teste com NVDA e TalkBack (`docs/AUDITORIA_ACESSIBILIDADE.md`).
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
+
+## Feito na 1.3.0 (05/12/2026)
+
+- Segundo fator do aluno, tabela socioeconômica cifrada, ficha em PDF com rodapé de confidencialidade, proxy HTTPS e login mantido no F5.
+- Situação da matrícula, mais profissionais no núcleo, professor por disciplina e tela Turmas e professores.
+- Linha do tempo da intervenção e "o que mudou desde ontem".
+- Modo escuro, celular, tabelas com cabeçalho fixo, avisos rápidos, tour, Ajuda e "Ver como tabela".
+- Assistente com 👍/👎, conversas anteriores, gráfico no cruzamento e atalhos.
+
+## Feito na 1.2.0 (16/11/2026)
+
+- Cruzamento de dados pelo assistente, só agregado e com grupos menores que 5 escondidos.
+- Notificações agrupadas e resumo diário.
+- Rodapé com versão, LGPD, links e equipe; leão animado no logo.
+- Fila de recálculo com tentativas, limites de login por rede, tempos-limite, backup automático e distribuição de alertas.
+- Simulador de semestre com tela Simulação e relatório.
+- CI com os testes a cada push e pull request.
+
+## Próximos passos apontados pelo simulador
+
+- Não abrir tarefa de correção de dados para todos os alunos no começo do semestre.
+- ~~Marcar a matrícula como encerrada depois do desfecho Evadiu~~: feito na 1.3.0 (situação da matrícula).
+- Dimensionar o núcleo de apoio (ou o teto de alertas por pessoa): a 1.3.0 passou de 3 para 10 pessoas, mas com teto de 30 cabem 300 dos cerca de 1.000 alertas abertos.

@@ -1,3 +1,12 @@
+"""
+Montagem de um servico HTTP do MUFASA (API ou chat) com as mesmas camadas
+de seguranca, o mesmo formato de erro e um /saude que confere o banco.
+
+Cada servico roda em processo proprio (app/main.py e app/main_chat.py):
+se o chat cair, a API e o painel continuam; se a API cair, o chat, que
+tem seu proprio processo, continua respondendo.
+"""
+
 import asyncio
 import contextlib
 import logging
@@ -10,7 +19,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app import __version__
+from app import __version__, relogio
 from app.api.erros import registrar_tratadores
 from app.api.seguranca import CabecalhosSeguranca
 from app.config import obter_configuracao
@@ -30,6 +39,7 @@ INTERVALO_SINAL_S = 15
 
 
 def criar_servico(nome: str, titulo: str, routers, obter_engine, sinal_de_vida: bool) -> FastAPI:
+    """obter_engine: funcao que devolve o engine do banco deste servico (perfil proprio)."""
     cfg = obter_configuracao()
     docs = cfg.docs_habilitada and not cfg.em_producao
 
@@ -48,6 +58,7 @@ def criar_servico(nome: str, titulo: str, routers, obter_engine, sinal_de_vida: 
 
     @contextlib.asynccontextmanager
     async def ciclo(_app):
+        relogio.registrar_fonte(obter_engine)
         tarefa = asyncio.create_task(laco_sinal()) if sinal_de_vida else None
         yield
         if tarefa:
@@ -64,6 +75,7 @@ def criar_servico(nome: str, titulo: str, routers, obter_engine, sinal_de_vida: 
 
     registrar_tratadores(app, registrar_erro)
 
+    # Ordem: o ultimo adicionado e o primeiro a rodar.
     app.add_middleware(CabecalhosSeguranca, hsts=cfg.forcar_https)
     if cfg.origens_cors:
         app.add_middleware(CORSMiddleware, allow_origins=cfg.origens_cors, allow_credentials=False,
@@ -78,6 +90,7 @@ def criar_servico(nome: str, titulo: str, routers, obter_engine, sinal_de_vida: 
 
     @app.get("/saude", tags=["saude"])
     def verificar_saude():
+        """Publico e sem detalhe interno: so diz se o servico e o banco respondem."""
         try:
             with obter_engine().connect() as conexao:
                 conexao.execute(_PING)

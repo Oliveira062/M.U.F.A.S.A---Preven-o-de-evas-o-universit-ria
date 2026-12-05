@@ -2,6 +2,71 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.3.0 — 05/12/2026
+
+**Segurança e LGPD**
+- Segundo fator no login do aluno (RF15, RN12): aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Aegis, FreeOTP) com código de 6 dígitos e 8 códigos de recuperação de uso único. O cadastro faz parte do primeiro acesso, com QR code. O banco do B1 não tem data de nascimento, por isso o segundo fator é o aplicativo. A administração pode zerar o segundo fator de um aluno que perdeu o celular. Contas de demonstração e o acesso `admin` não são obrigadas fora de produção (`SEGUNDO_FATOR_ALUNO=false` desliga para testes).
+- Tabela socioeconômica cifrada no banco (RN18): os valores ficam em `socioeconomico_cifrado` com pgcrypto (AES-256). A view `socioeconomico` mantém as mesmas colunas para quem já lia a tabela e respeita as mesmas permissões. A chave vem da `APOIO_CHAVE` do `.env`.
+- Proxy HTTPS opcional com Caddy (`docker compose --profile https up -d`), certificado automático (Let's Encrypt com domínio, ou certificado interno em `localhost`) e cabeçalhos de segurança. API e chat aceitam os cabeçalhos do proxy (`--proxy-headers`).
+- Login continua depois do F5: cookie de sessão `mufasa_sessao` com SameSite=Strict, Secure em HTTPS e validade igual à do token, renovado a cada uso e apagado ao sair. O Streamlit não permite cookie HttpOnly; ver `docs/POLITICA_DE_COOKIES.md`.
+
+**Matrícula e equipe**
+- Situação da matrícula: ativa, evadida, trancada, transferida ou concluída. Fora de "ativa" o aluno sai da fila de recálculo, os alertas abertos são encerrados com o desfecho correspondente e nenhum alerta novo é criado. Encerrar um alerta com desfecho "evadiu", "trancou" ou "transferiu" já atualiza a matrícula; a coordenação também muda pela ficha.
+- 8 profissionais de demonstração a mais no núcleo de apoio (10 no total) e conta de demonstração para os 24 professores. A fila mostra o responsável de cada alerta e a coordenação filtra por responsável. A ficha mostra o professor de cada disciplina e a nova tela "Turmas e professores" lista cada matéria com o professor e quantos alunos estão em risco.
+
+**Ficha do aluno**
+- Ficha em PDF (RF21) com rodapé de confidencialidade em todas as páginas (quem gerou, quando, aviso LGPD) e cortes por perfil. Cada exportação fica na trilha de auditoria.
+- Linha do tempo da intervenção: score, alerta criado, responsável, ações e encerramento no mesmo gráfico, com a frase "desde a primeira ação o score caiu de X para Y".
+
+**Painel**
+- "O que mudou desde ontem" no topo do painel da coordenação: quem subiu de faixa, quem saiu do Crítico, alertas que venceram e alertas novos.
+- Modo escuro com uma chave na barra superior e no menu da conta, nos tons do Figma. Fica salvo no navegador.
+- Celular: menu lateral fecha sozinho, botão de menu, cartões empilhados, tabelas viram cartões, botões com 44 px para o toque e campos que não dão zoom.
+- Tabelas com cabeçalho fixo ao rolar, linhas zebradas e a linha inteira clicável para abrir a ficha.
+- Avisos rápidos (toasts) para "Ação registrada", "Alerta atribuído", "Alerta encerrado" e outras confirmações.
+- Tour de primeiro acesso com o leão "falando": sino, fila, assistente e ajuda. Dá para ver de novo em Ajuda ou em Minha conta.
+- Tela Ajuda com glossário e perguntas frequentes por perfil (também em `docs/GLOSSARIO_E_FAQ.md`).
+- "Ver como tabela" embaixo de todos os gráficos.
+- Cache de 45 s nas consultas do painel, limpo a cada alteração.
+
+**Assistente**
+- 👍/👎 em cada resposta. O encarregado de dados vê o resumo por tipo de pergunta, e as respostas mal avaliadas entram na auditoria do chatbot.
+- Conversas anteriores: reabrir uma conversa dentro do prazo de retenção (180 dias) ou começar uma nova.
+- Gráfico de barras na resposta do cruzamento.
+- Botões de atalho no fim da resposta: "Abrir ficha", "Ver fila filtrada", "Ver meu desempenho".
+
+## 1.2.0 — 16/11/2026 (versão da apresentação final)
+
+**Assistente**
+- Cruzamento de dados pedido na hora, em linguagem natural: "cruze a distância de casa, a renda média e o tempo de trabalho e me traga quantos estão em risco alto". Até 4 dimensões (distância, deslocamento, renda familiar, renda por pessoa, horas de trabalho, horas de estudo, frequência, média, pendências e semestre), filtros como "mais de 20 km" ou "renda abaixo de 2 salários mínimos" e o nível pedido como alvo. A resposta traz o percentual por faixa, as combinações e a média do grupo em risco comparada com a dos demais.
+- O cruzamento só devolve números agregados e esconde todo grupo com menos de 5 alunos. Dado socioeconômico fica com coordenação, direção e núcleo de apoio; o docente cruza só dados acadêmicos e é avisado.
+- "Quais turmas têm mais alunos em risco?" virou ranking de turmas (só turmas com 5 alunos ou mais). "Alunos de maior risco" mostra o total real e ordena pelo score.
+- A direção passou a ter o assistente, com respostas só agregadas.
+
+**Notificações**
+- Avisos do mesmo tipo se juntam em um só enquanto não forem lidos (janela de 12 horas): "3 alertas passaram do prazo: 2 Crítico, 1 Alto". O sino mostra a contagem do grupo e "Ver lista" abre a fila já filtrada.
+- Resumo do dia às 7h para coordenação e núcleo, uma vez por dia.
+
+**Painel**
+- Acesso de demonstração `admin` / senha `admin`: no login, escolha qualquer perfil e entre com ele (usa a conta de demonstração daquele perfil). Só funciona fora de produção (`AMBIENTE=producao` recusa).
+- Rodapé discreto em todas as telas com versão, links para privacidade, termos, cookies, segurança, dados de saúde, acessibilidade e equipe (cada um abre em nova aba) e o aviso da LGPD. No login, o rodapé mostra cada integrante com o seu papel no software.
+- Logo do leão animado: a cabeça acompanha o mouse, os olhos seguem o cursor (efeito Xeyes), pisca de vez em quando, respira quando o mouse para e pula no clique. Respeita "reduzir movimento" do sistema e a pausa de animações do botão de acessibilidade.
+- Esqueleto de carregamento no painel em vez da tela em branco; plurais corrigidos ("1 aluno").
+- Coordenação distribui de uma vez os alertas sem responsável pela menor carga, respeitando o teto por pessoa.
+
+**Estabilidade**
+- Um aluno com dado ruim não trava mais a fila de recálculo: até 3 tentativas com espera crescente e depois vai para `fila_recalculo_erros`.
+- Toda mudança em matrícula (nota ou frequência) entra na fila de recálculo, mesmo quando ainda não há nota final (antes o score ficava parado até sair a nota). Encontrado pelo simulador.
+- Login: limite de 60 tentativas por minuto por rede (uma sala inteira no mesmo Wi-Fi consegue entrar) e 10 por conta.
+- Tempos-limite no banco (API 10 s, cálculo 120 s, conexão 5 s) e checagem de saúde do serviço de cálculo no Docker.
+- Backup diário automático do banco com teste de restauração (serviço `backup` no Docker, pasta `backups/`).
+
+**Simulador** (ver `docs/07_SIMULACAO.md`)
+- `INICIAR_SIMULACAO.bat` roda um semestre letivo acelerado (1 dia por minuto, ajustável) num banco separado, `mufasa_simulacao`. O banco principal não é alterado.
+- 1.000 alunos com comportamento próprio (engajado, oscilante, em queda, em recuperação e evasão silenciosa), imprevistos financeiros, de saúde, família, trabalho e transporte, presença, atividades com prazo, VA1, VA2 e VA3 e notas finais.
+- A equipe simulada trabalha pela API de verdade: a coordenação distribui e repassa alertas vencidos, o núcleo registra ações e encerra alertas, e coordenação, núcleo, direção e alunos fazem perguntas ao assistente.
+- Tela "Simulação" (administração, coordenação e direção) com data simulada, velocidade, gráficos dia a dia, eventos e relatório final: quem evadiu, quantos o modelo apontou antes e com quantos dias de antecedência, tempo até a primeira ação, sobrecarga do núcleo, desempenho e problemas encontrados.
+
 ## 1.1.0 — 28/10/2026
 
 **Painel e cores**

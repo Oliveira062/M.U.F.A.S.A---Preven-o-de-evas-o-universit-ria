@@ -1,3 +1,16 @@
+"""
+Fila de alertas e acompanhamento (RN03, RN05, RN19, RF16, RF18, RF19, RF20).
+
+Quem faz o que (Anexo E, "Alertas e acoes"):
+- Coordenacao: gerencia os alertas do curso (atribui, registra, encerra).
+- Nucleo de apoio: gerencia os alertas atribuidos a ele.
+- Docente: registra acao e marca divergencia nos alertas dos seus alunos.
+- Financeiro: registra acao nos alertas com fator financeiro.
+
+O alerta nasce no servico de calculo. Aqui so ha decisao humana: nada e
+executado sem um responsavel identificado (RN05).
+"""
+
 from enum import Enum
 from typing import Annotated
 
@@ -17,6 +30,8 @@ from app.api.util import agora, valor_json
 from app.api.visibilidade import principais_visiveis
 
 router_alertas = APIRouter(prefix="/api/v1/alertas", tags=["alertas"])
+
+VINCULO_POR_DESFECHO = {"EVADIU": "EVADIDO", "TRANCOU": "TRANCADO", "TRANSFERIU": "TRANSFERIDO"}
 
 MSG_ALERTA_NEGADO = "Você não tem permissão para acessar este alerta, ou ele não existe."
 ROTULO_REGISTRO_RESTRITO = "Registro do núcleo de apoio (detalhe restrito ao núcleo)."
@@ -84,6 +99,11 @@ class PedidoMudanca(Fechado):
         return self
 
 
+class PedidoDistribuicao(Fechado):
+    nivel: Nivel | None = Field(default=None, description="Só um nível (CRITICO ou ALTO); vazio = os dois")
+    limite: int = Field(default=100, ge=1, le=1000)
+
+
 class PedidoAcao(Fechado):
     tipo_acao: TipoAcao
     descricao: str = Field(min_length=5, max_length=1000)
@@ -115,6 +135,7 @@ def _parametros_escopo(usuario: Usuario) -> dict:
 
 
 def obter_alerta(conexao: Connection, request: Request, usuario: Usuario, id_alerta: int, operacao: str):
+    """Barra (e registra) alerta fora do escopo, com a mesma mensagem de inexistente."""
     linha = conexao.execute(sqlp.consulta_alerta_no_escopo(usuario.perfil),
                             {"id_alerta": id_alerta, **_parametros_escopo(usuario)}).mappings().first()
     if linha is None:
@@ -139,6 +160,7 @@ def fila_de_alertas(request: Request,
                     pagina: Annotated[int, Query(ge=1, le=10_000)] = 1,
                     usuario: Usuario = Depends(exigir_perfis(*REGISTRAM)),
                     conexao: Connection = Depends(obter_conexao)):
+    """Fila priorizada: Critico antes de Alto, prazo, score, tendencia e tempo sem contato (RN03, RF18)."""
     momento = agora()
     filtros = {"situacao": situacao.value if situacao else None, "tipo": tipo.value if tipo else None,
                "nivel": nivel.value if nivel else None, "responsavel": responsavel,
@@ -162,6 +184,7 @@ def fila_de_alertas(request: Request,
 
 @router_alertas.get("/responsaveis")
 def responsaveis(usuario: Usuario = Depends(exigir_perfis(COORDENACAO)), conexao: Connection = Depends(obter_conexao)):
+    """Quem pode receber alertas do curso, com a carga atual e o teto (Anexo B)."""
     teto = int(parametros_vigentes(conexao)["TETO_ALERTAS_RESPONSAVEL"])
     linhas = conexao.execute(sqlp.RESPONSAVEIS, {"id_curso": usuario.id_curso}).mappings().all()
     return [{"id_usuario": l["id_usuario"], "nome": l["nome"], "perfil": l["perfil"],
@@ -170,6 +193,7 @@ def responsaveis(usuario: Usuario = Depends(exigir_perfis(COORDENACAO)), conexao
 
 
 def evento_visivel(usuario: Usuario, evento) -> dict:
+    """Descricao livre pode citar saude ou renda: so o autor e o nucleo leem tudo."""
     descricao = evento["descricao"]
     proprio = evento["id_usuario"] == usuario.id_usuario
     if usuario.perfil == NUCLEO_APOIO or proprio or evento["id_usuario"] is None:
@@ -190,7 +214,7 @@ def detalhe_do_alerta(id_alerta: Annotated[int, Path(ge=1)], request: Request,
     alerta = obter_alerta(conexao, request, usuario, id_alerta, "LER_ALERTA")
     eventos = conexao.execute(sqlp.EVENTOS_DO_ALERTA, {"id_alerta": id_alerta}).mappings().all()
     momento = agora()
-    conexao.rollback()
+    conexao.rollback()  # libera a trava de leitura
     gerencia = usuario.perfil == COORDENACAO or (usuario.perfil == NUCLEO_APOIO
                                                  and alerta["id_responsavel"] == usuario.id_usuario)
     return {
@@ -214,10 +238,55 @@ def detalhe_do_alerta(id_alerta: Annotated[int, Path(ge=1)], request: Request,
     }
 
 
+@router_alertas.post("/distribuicao")
+def distribuir_alertas(pedido: PedidoDistribuicao, request: Request,
+                       usuario: Usuario = Depends(exigir_perfis(COORDENACAO)),
+                       conexao: Connection = Depends(obter_conexao)):
+    """Distribui os alertas sem responsável entre o núcleo de apoio, pela menor carga e respeitando o teto."""
+    if not usuario.id_curso:
+        raise erro_http(403, "Seu usuário não está vinculado a um curso.")
+    teto = int(parametros_vigentes(conexao)["TETO_ALERTAS_RESPONSAVEL"])
+    carga = {l["id_usuario"]: int(l["alertas_abertos"])
+             for l in conexao.execute(sqlp.CARGA_DO_NUCLEO, {"id_curso": usuario.id_curso}).mappings()}
+    nivel = pedido.nivel.value if pedido.nivel else None
+    pendentes = conexao.execute(sqlp.ALERTAS_SEM_RESPONSAVEL, {"id_curso": usuario.id_curso, "nivel": nivel,
+                                                               "limite": pedido.limite}).mappings().all()
+    momento = agora()
+    por_pessoa: dict[int, dict] = {}
+    atribuidos = 0
+    for alerta in pendentes:
+        livres = [u for u, n in carga.items() if n < teto]
+        if not livres:
+            break
+        destino = min(livres, key=lambda u: (carga[u], u))
+        conexao.execute(sqlp.ATRIBUIR_ALERTA, {"id_responsavel": destino, "agora": momento,
+                                               "id_alerta": alerta["id_alerta"]})
+        conexao.execute(sqlp.REGISTRAR_EVENTO, {"id_alerta": alerta["id_alerta"], "agora": momento,
+                                                "id_usuario": usuario.id_usuario, "tipo": "ATRIBUIDO",
+                                                "tipo_acao": None, "visivel_aluno": False,
+                                                "descricao": "Alerta distribuído pela coordenação, pela menor carga."})
+        carga[destino] += 1
+        atribuidos += 1
+        resumo = por_pessoa.setdefault(destino, {})
+        resumo[alerta["nivel"]] = resumo.get(alerta["nivel"], 0) + 1
+    nomes = {"CRITICO": "Crítico", "ALTO": "Alto", "MODERADO": "Moderado"}
+    for destino, niveis in por_pessoa.items():
+        total = sum(niveis.values())
+        partes = ", ".join(f"{q} {nomes.get(n, n)}" for n, q in sorted(niveis.items(), key=lambda x: x[0] != "CRITICO"))
+        notificar(conexao, [destino], "ALERTA_ATRIBUIDO", "Alerta atribuído a você",
+                  f"{total} {'alerta foi atribuído' if total == 1 else 'alertas foram atribuídos'} a você: {partes}.")
+    conexao.commit()
+    auditoria.registrar(request, "DISTRIBUIR_ALERTAS", "PERMITIDO", usuario=usuario)
+    restantes = len(pendentes) - atribuidos
+    return {"atribuidos": atribuidos, "sem_capacidade": restantes, "teto": teto,
+            "carga": [{"id_usuario": u, "alertas_abertos": n} for u, n in sorted(carga.items())]}
+
+
 @router_alertas.patch("/{id_alerta}")
 def mudar_alerta(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoMudanca, request: Request,
                  usuario: Usuario = Depends(exigir_perfis(*GERENCIAM)),
                  conexao: Connection = Depends(obter_conexao)):
+    """Atribui (coordenacao) ou assume o atendimento (coordenacao e nucleo)."""
     alerta = obter_alerta(conexao, request, usuario, id_alerta, "MUDAR_ALERTA")
     if alerta["situacao"] == "ENCERRADO":
         raise erro_http(409, "Este alerta já foi encerrado.")
@@ -259,6 +328,7 @@ def mudar_alerta(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoMudanca, r
 def registrar_acao(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoAcao, request: Request,
                    usuario: Usuario = Depends(exigir_perfis(*REGISTRAM)),
                    conexao: Connection = Depends(obter_conexao)):
+    """Registro de acao executada, com autor e data (RN05, RF16)."""
     alerta = obter_alerta(conexao, request, usuario, id_alerta, "REGISTRAR_ACAO")
     if alerta["situacao"] == "ENCERRADO":
         raise erro_http(409, "Este alerta já foi encerrado.")
@@ -270,6 +340,7 @@ def registrar_acao(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoAcao, re
     conexao.execute(sqlp.PRIMEIRA_ACAO, {"agora": momento, "id_alerta": id_alerta})
     if pedido.tipo_acao in (TipoAcao.ENCAMINHAMENTO_NAE, TipoAcao.ENCAMINHAMENTO_FINANCEIRO):
         perfil_destino = NUCLEO_APOIO if pedido.tipo_acao == TipoAcao.ENCAMINHAMENTO_NAE else FINANCEIRO
+        # O nucleo so ve alerta atribuido: o encaminhamento avisa a coordenacao, que atribui.
         destinos = (usuarios_do_perfil(conexao, COORDENACAO, alerta["id_curso"]) if perfil_destino == NUCLEO_APOIO
                     else usuarios_do_perfil(conexao, FINANCEIRO))
         notificar(conexao, [d for d in destinos if d != usuario.id_usuario], "ALERTA_ATRIBUIDO",
@@ -284,6 +355,7 @@ def registrar_acao(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoAcao, re
 def encerrar_alerta(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoEncerramento, request: Request,
                     usuario: Usuario = Depends(exigir_perfis(*GERENCIAM)),
                     conexao: Connection = Depends(obter_conexao)):
+    """Encerramento com causa, desfecho e acoes (CA20, RF19). Sem esses campos, nao fecha."""
     alerta = obter_alerta(conexao, request, usuario, id_alerta, "ENCERRAR_ALERTA")
     if alerta["situacao"] == "ENCERRADO":
         raise erro_http(409, "Este alerta já foi encerrado.")
@@ -296,6 +368,7 @@ def encerrar_alerta(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoEncerra
 
     score = conexao.execute(sqlp.SCORE_E_SOBREPOSICAO, {"id_aluno": alerta["id_aluno"]}).mappings().first()
     if pedido.canal_contato == Canal.EMERGENCIA_RN19:
+        # RN19: so em nivel Critico por ausencia total de 15 dias (sobreposicao S2).
         motivo = (score or {}).get("motivo_sobreposicao") or ""
         if alerta["nivel"] != "CRITICO" or "S2" not in motivo:
             raise erro_http(422, "O contato de emergência (RN19) só vale para Crítico por 15 dias sem presença.")
@@ -315,14 +388,18 @@ def encerrar_alerta(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoEncerra
                                             "id_usuario": usuario.id_usuario, "tipo": "ENCERRADO", "tipo_acao": None,
                                             "descricao": f"Encerrado: causa {pedido.causa.value}, desfecho "
                                                          f"{pedido.desfecho.value}.", "visivel_aluno": False})
+    vinculo = VINCULO_POR_DESFECHO.get(pedido.desfecho.value)
+    if vinculo:
+        conexao.execute(sqlp.ATUALIZAR_VINCULO, {"situacao": vinculo, "agora": momento, "id_aluno": alerta["id_aluno"]})
     conexao.commit()
-    return {"encerrado": True}
+    return {"encerrado": True, "situacao_vinculo": vinculo}
 
 
 @router_alertas.post("/{id_alerta}/divergencia", status_code=201)
 def marcar_divergencia(id_alerta: Annotated[int, Path(ge=1)], pedido: PedidoDivergencia, request: Request,
                        usuario: Usuario = Depends(exigir_perfis(DOCENTE, COORDENACAO)),
                        conexao: Connection = Depends(obter_conexao)):
+    """Classificacao equivocada, com justificativa (RF20, Anexo A.8): entra no relatorio de qualidade."""
     alerta = obter_alerta(conexao, request, usuario, id_alerta, "MARCAR_DIVERGENCIA")
     conexao.execute(sqlp.REGISTRAR_EVENTO, {"id_alerta": id_alerta, "agora": agora(),
                                             "id_usuario": usuario.id_usuario, "tipo": "DIVERGENCIA",

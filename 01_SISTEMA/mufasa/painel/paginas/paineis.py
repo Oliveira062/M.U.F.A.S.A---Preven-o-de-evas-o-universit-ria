@@ -1,3 +1,5 @@
+"""Painel analitico comum a coordenacao (curso) e gestao (instituicao) - Figma Parte 2."""
+
 import streamlit as st
 
 import cliente
@@ -22,6 +24,7 @@ def _pct(valor) -> str:
 
 
 def filtros() -> dict:
+    """Filtros combinaveis, refletidos na URL (RF07). Botao "Filtros" do Figma, em janela suspensa."""
     qp = st.query_params
     ativos = sum(k in qp for k in ("semestre", "turno", "tendencia", "fator"))
     with st.container(key="filtros"):
@@ -57,7 +60,7 @@ def css_painel():
   [class*="st-key-chip_"] button {{ border-radius:10px; min-height:44px; padding:4px 12px 4px 6px; justify-content:flex-start;
       gap:10px; font-weight:600; white-space:nowrap; }}
   [class*="st-key-chip_"] button p {{ white-space:nowrap; }}
-  [class*="st-key-chip_"] button:disabled {{ opacity:1; cursor:default; background:#FFFFFF; color:{c['text']}; }}
+  [class*="st-key-chip_"] button:disabled {{ opacity:1; cursor:default; background:{c['bg']}; color:{c['text']}; }}
   [class*="st-key-chip_"] button::before {{ border-radius:999px; padding:3px 12px 3px 30px; font-size:13px; font-weight:600;
       background-repeat:no-repeat; background-position:10px center; background-size:14px; }}
   [class*="st-key-chip_"] button::after {{ content:""; width:14px; height:14px; margin-left:auto; background-color:{c['text2']};
@@ -80,11 +83,12 @@ def css_painel():
 
 
 def chips_niveis(distribuicao: list[dict], perfil: str):
+    """Um botao por nivel (Figma: chips abaixo da faixa): abre a fila ou a lista ja filtrada."""
     por = {d["nivel"]: d for d in distribuicao}
     linha = st.container(horizontal=True, gap="small")
     for n in ("BAIXO", "MODERADO", "ALTO", "CRITICO"):
         v = (por.get(n) or {}).get("total")
-        rotulo = "suprimido" if v is None and n in por else f"{v or 0} alunos"
+        rotulo = "suprimido" if v is None and n in por else f"{v or 0} {'aluno' if (v or 0) == 1 else 'alunos'}"
         with linha:
             clicou = st.button(rotulo, key=f"chip_{n}", disabled=perfil != "COORDENACAO")
         if clicou:
@@ -97,7 +101,8 @@ def chips_niveis(distribuicao: list[dict], perfil: str):
 def cabecalho_calculo(calculo: dict):
     texto = f"Atualizado em {ui.data_br(calculo.get('ultimo_calculo'))}"
     if calculo.get("alunos_na_fila"):
-        texto += f" · {calculo['alunos_na_fila']} aluno(s) sendo recalculados"
+        n = calculo["alunos_na_fila"]
+        texto += f" · {n} {'aluno sendo recalculado' if n == 1 else 'alunos sendo recalculados'}"
     st.caption(texto + " · atualização automática a cada 20 s")
     if calculo.get("aviso"):
         st.warning(calculo["aviso"])
@@ -123,6 +128,7 @@ def kpis(visao: dict, perfil: str):
 
 
 def painel(perfil: str, curso: str | None = None, f: dict | None = None, atencao=None):
+    """Painel analitico (Figma P2). atencao: funcao que desenha "Precisam de atencao agora" (coordenacao)."""
     css_painel()
     f = dict(f if f is not None else filtros())
     if perfil == "DIRECAO":
@@ -130,9 +136,14 @@ def painel(perfil: str, curso: str | None = None, f: dict | None = None, atencao
 
     @st.fragment(run_every="30s")
     def _visao():
+        espera = st.empty()
+        if not st.session_state.get("_painel_carregado"):
+            espera.markdown(ui.esqueleto(), unsafe_allow_html=True)
+        visao = cliente.get("/api/v1/paineis/visao-geral", **f)
+        an = cliente.get("/api/v1/paineis/analises", **f)
+        espera.empty()
+        st.session_state["_painel_carregado"] = True
         with ui.secao():
-            visao = cliente.get("/api/v1/paineis/visao-geral", **f)
-            an = cliente.get("/api/v1/paineis/analises", **f)
             cabecalho_calculo(visao["calculo"])
             if visao.get("houve_supressao"):
                 ui.restrito("Há grupo com menos de 5 alunos neste recorte: os valores pequenos, o total e os "

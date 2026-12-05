@@ -1,8 +1,11 @@
+"""Fila de alertas e acompanhamento (Figma Parte 3), para coordenacao, NAE, docente e financeiro."""
+
 import html
 
 import streamlit as st
 
 import cliente
+import sessao
 import ui
 
 SITUACOES = {"Ativos": None, "Abertos": "ABERTO", "Em atendimento": "EM_ATENDIMENTO", "Encerrados": "ENCERRADO"}
@@ -25,6 +28,7 @@ CANAIS = {"Ambiente virtual": "AMBIENTE_VIRTUAL", "Presencial": "PRESENCIAL",
 
 
 SITUACAO_ROTULO = {"ABERTO": "Novo", "EM_ATENDIMENTO": "Em andamento", "ENCERRADO": "Encerrado"}
+# Colunas da tabela da fila (Figma P3: Estudante, Risco, Prazo, Responsavel, Status, Acoes)
 COLUNAS_FILA = [2.6, 1.5, 1.4, 1.9, 1.3, 0.9]
 
 
@@ -42,7 +46,7 @@ def _prazo(item) -> str:
 def _pilula_prazo(item) -> str:
     texto = _prazo(item)
     if item.get("vencido") and item["situacao"] != "ENCERRADO":
-        return ui.pilula(texto.capitalize(), ui.COR["text"], "#FFFFFF", "clock")
+        return ui.pilula(texto.capitalize(), ui.COR["text"], ui.COR["bg"], "clock")
     return ui.pilula(texto.capitalize(), ui.COR["goldSoft"], ui.COR["text"], "clock")
 
 
@@ -54,6 +58,7 @@ def _situacao(item) -> str:
 
 
 def _kpis_fila(perfil: str):
+    """Cartoes do topo da fila (Figma P3): totais do perfil, sem os filtros da tabela."""
     def total(**filtros):
         return cliente.get("/api/v1/alertas", limite=1, **filtros)["total"]
     with ui.secao():
@@ -72,11 +77,12 @@ def _kpis_fila(perfil: str):
 
 
 def tabela_fila(itens: list[dict], total: int, chave: str = "fila"):
+    """Tabela da fila (Figma P3): estudante, risco com score, prazo, responsavel, status e acao."""
     ui.css("".join(f".st-key-lin_{chave}_{i['id_alerta']} {{ border-left:3px solid {ui.COR['gold']}; }}"
                    for i in itens if i["vencido"] and i["situacao"] != "ENCERRADO"))
     linhas = []
     for i in itens:
-        aviso = (ui.pilula("Prazo vencido", ui.COR["text"], "#FFFFFF", "triangle-alert") + "<br>"
+        aviso = (ui.pilula("Prazo vencido", ui.COR["text"], ui.COR["bg"], "triangle-alert") + "<br>"
                  if i["vencido"] and i["situacao"] != "ENCERRADO" else "")
         fundo = ui.SELO.get(i["nivel"] or "PENDENTE", ui.SELO["PENDENTE"])[0]
         resp = (f'<div class="mf-resp">{ui.avatar(i["responsavel"], 30)}{html.escape(i["responsavel"])}</div>'
@@ -99,6 +105,27 @@ def tabela_fila(itens: list[dict], total: int, chave: str = "fila"):
         st.rerun()
 
 
+def _distribuir():
+    texto, botao = st.columns([3, 1.2], vertical_alignment="center")
+    texto.caption("Distribuição automática: os alertas sem responsável vão para o núcleo de apoio, começando pelos "
+                  "críticos e por quem tem menos alertas abertos, sem passar do teto por pessoa.")
+    if botao.button("Distribuir alertas sem responsável", key="distribuir", width="stretch"):
+        try:
+            r = cliente.post("/api/v1/alertas/distribuicao", {"limite": 200})
+        except cliente.ErroAPI as e:
+            st.error(e.mensagem)
+            return
+        if r["atribuidos"]:
+            st.toast(f"{r['atribuidos']} {'alerta distribuído' if r['atribuidos'] == 1 else 'alertas distribuídos'}.",
+                     icon=":material/group_add:")
+            st.success(f"{r['atribuidos']} {'alerta distribuído' if r['atribuidos'] == 1 else 'alertas distribuídos'}."
+                       + (f" {r['sem_capacidade']} continuam sem responsável: o núcleo chegou ao teto de "
+                          f"{r['teto']} alertas por pessoa." if r["sem_capacidade"] else ""))
+        else:
+            st.info(f"Nenhum alerta distribuído. O núcleo de apoio já está no teto de {r['teto']} alertas por pessoa "
+                    "ou não há alertas sem responsável.")
+
+
 def fila():
     perfil = st.session_state.get("perfil")
     if st.session_state.get("alerta_aberto"):
@@ -110,6 +137,8 @@ def fila():
                      "tempo sem contato (RN03, RF18) · prazos: Crítico 48 horas, Alto 5 dias úteis", "Acompanhamento")
     dir_.markdown(f'<div style="text-align:right;margin-top:18px">{ui.selo_decisao()}</div>', unsafe_allow_html=True)
     _kpis_fila(perfil)
+    if perfil == "COORDENACAO":
+        _distribuir()
 
     qp = st.query_params
     c1, c2, c3, c4, c5 = st.columns([1.2, 1.2, 1, 1, 0.8], vertical_alignment="bottom")
@@ -117,18 +146,31 @@ def fila():
                             if qp.get("situacao") in SITUACOES else 0)
     nivel_inicial = st.session_state.pop("filtro_fila_nivel", None) or qp.get("nivel")
     nivel = c2.selectbox("Risco", list(NIVEIS), index=list(NIVEIS).index(nivel_inicial) if nivel_inicial in NIVEIS else 0)
-    vencidos = c3.toggle("Só prazo vencido", value=qp.get("vencidos") == "1")
+    vencidos = c3.toggle("Só prazo vencido", value=bool(st.session_state.pop("filtro_fila_vencidos", False))
+                         or qp.get("vencidos") == "1")
     sem_resp = c4.toggle("Sem responsável", value=qp.get("sem_resp") == "1") if perfil == "COORDENACAO" else False
+    # Filtros refletidos na URL (RF07): o mesmo recorte pode ser compartilhado.
     st.query_params.update({"situacao": situacao, "nivel": nivel, "vencidos": "1" if vencidos else "0",
                             "sem_resp": "1" if sem_resp else "0"})
     pagina = c5.number_input("Página", min_value=1, value=1, step=1)
+    id_responsavel = None
+    if perfil == "COORDENACAO" and not sem_resp:
+        try:
+            pessoas = {f"{r['nome']} · {r['alertas_abertos']}/{r['teto']}": r["id_usuario"]
+                       for r in cliente.get("/api/v1/alertas/responsaveis")}
+        except cliente.ErroAPI:
+            pessoas = {}
+        if pessoas:
+            escolha = st.selectbox("Responsável", ["Todos"] + list(pessoas), key="filtro_responsavel",
+                                   help="Filtra a fila por quem está cuidando do alerta. Ao lado, alertas abertos e o teto.")
+            id_responsavel = pessoas.get(escolha)
 
     @st.fragment(run_every="20s")
     def _tabela():
         with ui.secao():
             r = cliente.get("/api/v1/alertas", situacao=SITUACOES[situacao], nivel=NIVEIS[nivel],
                             so_vencidos=str(vencidos).lower(), sem_responsavel=str(sem_resp).lower(),
-                            limite=25, pagina=int(pagina))
+                            responsavel=id_responsavel, limite=25, pagina=int(pagina))
             itens = r["itens"]
             if not itens:
                 with ui.painel("fila_vazia"):
@@ -158,7 +200,7 @@ def detalhe(id_alerta: int):
         a = cliente.get(f"/api/v1/alertas/{id_alerta}")
     if a is None:
         return
-    vencido = ui.pilula("Prazo vencido", ui.COR["text"], "#FFFFFF", "clock") if a["vencido"] else ""
+    vencido = ui.pilula("Prazo vencido", ui.COR["text"], ui.COR["bg"], "clock") if a["vencido"] else ""
     acoes = ui.heroi(a["nome"], ui.selo(a["nivel"]) + " " + vencido, [
         ("id-card", f"Matrícula {a['matricula']}"), ("clock", f"Prazo {ui.data_br(a['prazo_em'])}"),
         ("user", f"Responsável: {a.get('responsavel') or 'não atribuído'}"),
@@ -193,7 +235,7 @@ def detalhe(id_alerta: int):
                     with ui.secao():
                         cliente.post(f"/api/v1/alertas/{id_alerta}/acoes",
                                      {"tipo_acao": TIPOS_ACAO[tipo], "descricao": descricao, "visivel_aluno": visivel})
-                        st.success("Registro salvo no histórico.")
+                        sessao.avisar("Ação registrada.")
                         st.rerun()
 
     with aba[2]:
@@ -201,6 +243,7 @@ def detalhe(id_alerta: int):
             if a.get("pode_gerenciar") and a["situacao"] == "ABERTO" and st.button("Assumir atendimento"):
                 with ui.secao():
                     cliente.patch(f"/api/v1/alertas/{id_alerta}", {"assumir": True})
+                    sessao.avisar("Você assumiu o atendimento.")
                     st.rerun()
             st.caption("Só a coordenação atribui alertas.")
         else:
@@ -211,7 +254,7 @@ def detalhe(id_alerta: int):
                 escolha = st.selectbox("Responsável", list(opcoes))
                 if st.button("Atribuir", type="primary"):
                     cliente.patch(f"/api/v1/alertas/{id_alerta}", {"id_responsavel": opcoes[escolha]})
-                    st.success("Alerta atribuído.")
+                    sessao.avisar("Alerta atribuído.", ":material/person_add:")
                     st.rerun()
 
     with aba[3]:
@@ -230,7 +273,7 @@ def detalhe(id_alerta: int):
                         cliente.post(f"/api/v1/alertas/{id_alerta}/encerramento", {
                             "causa": CAUSAS[causa], "desfecho": DESFECHOS[desfecho], "houve_contato": contato == "Sim",
                             "canal_contato": CANAIS[canal] if contato == "Sim" else None, "acoes_executadas": acoes})
-                        st.success("Alerta encerrado.")
+                        sessao.avisar("Alerta encerrado.", ":material/task_alt:")
                         st.rerun()
 
     with aba[4]:
@@ -242,10 +285,12 @@ def detalhe(id_alerta: int):
                 if st.form_submit_button("Registrar divergência"):
                     with ui.secao():
                         cliente.post(f"/api/v1/alertas/{id_alerta}/divergencia", {"justificativa": just})
-                        st.success("Registrado. A marcação entra no relatório de qualidade do modelo (RF20).")
+                        st.toast("Divergência registrada: entra no relatório de qualidade do modelo (RF20).",
+                                 icon=":material/flag:")
 
 
 def tabela_alunos(itens: list[dict], total: int | None = None, chave: str = "alunos"):
+    """Tabela de alunos (Figma P4: Alunos acompanhados); o botao abre a ficha."""
     linhas = []
     for i in itens:
         fundo = ui.SELO.get(i["nivel_risco"] or "PENDENTE", ui.SELO["PENDENTE"])[0]

@@ -351,3 +351,11 @@ psql -d mufasa -f sql/chatbot.sql
 psql -h localhost -U mufasa_chat -d mufasa -c "SELECT * FROM socioeconomico LIMIT 1"   # deve negar
 psql -h localhost -U mufasa_chat -d mufasa -c "SELECT count(*) FROM vw_chat_disciplinas_aluno"   # 6000
 ```
+
+## Versão 1.3.0 (05/12/2026): avaliação das respostas
+
+- Cada resposta do assistente tem 👍/👎. A avaliação fica em `chat_mensagens.avaliacao` (1 ou -1) com a data, e só o dono da conversa pode avaliar (`POST /api/v1/chat/mensagens/{id}/avaliacao`). Tentativa de burla não entra.
+- O encarregado de dados (e a administração) vê em **Trilha de auditoria → Avaliações do assistente** o total por tipo de pergunta nos últimos 7, 30 ou 90 dias, com exportação em CSV (`GET /api/v1/chat/avaliacoes`). A lista começa pelos tipos com mais 👎.
+- Rotina sugerida para esta auditoria: uma vez por semana, abrir os tipos com mais 👎, ler algumas respostas pelo histórico (sem identificar o usuário no relatório), corrigir o texto ou a regra e registrar a correção nesta seção.
+- Conversas anteriores podem ser reabertas pelo próprio usuário por 180 dias (`CHAT_RETENCAO_DIAS`). Reabrir encerra a conversa aberta antes e fica na trilha (`CHAT_REABRIR_CONVERSA`).
+- A resposta do cruzamento traz um gráfico de barras feito dos mesmos números agregados; grupos com menos de 5 alunos aparecem como "suprimido". Os atalhos ("Abrir ficha", "Ver fila filtrada") só aparecem para telas que o perfil já pode abrir; a API confere o acesso de novo ao abrir.

@@ -1,3 +1,5 @@
+"""Portal do aluno (Figma Parte 5): situacao de acompanhamento, sem numero de score (RN17)."""
+
 import html
 import json
 from datetime import datetime, time, timedelta
@@ -19,6 +21,7 @@ TIPOS_PEDIDO = {"Confirmar que tratam meus dados e ver quais": "CONFIRMACAO_ACES
 
 
 def _ponderada(disciplinas: list[dict], campo: str):
+    """Media ponderada pela carga horaria, a mesma regra do calculo (indicadores.calcular_media_ponderada)."""
     pares = [(d[campo], d["carga_horaria_h"] or 0) for d in disciplinas if d[campo] is not None]
     peso = sum(p for _, p in pares)
     return None if not pares or peso == 0 else sum(v * p for v, p in pares) / peso
@@ -128,6 +131,7 @@ def indicadores():
                 if st.form_submit_button("Enviar contestação"):
                     try:
                         r = cliente.post("/api/v1/aluno/contestacoes", {"fator": opcoes[fator], "descricao": desc})
+                        st.toast("Contestação registrada.", icon=":material/check_circle:")
                         st.success(f"Contestação registrada. {r['prazo']}")
                     except cliente.ErroAPI as e:
                         st.error(e.mensagem + (" " + "; ".join(c["mensagem"] for c in e.campos) if e.campos else ""))

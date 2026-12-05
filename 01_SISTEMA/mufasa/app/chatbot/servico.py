@@ -1,14 +1,32 @@
+"""
+Executa a intencao classificada e monta o resultado com os dados REAIS.
+
+Fluxo de cada intencao de dados:
+1. Confere se o perfil pode usar a intencao (servidor, nunca o texto).
+2. Escolhe UMA consulta de consultas_chat.py e preenche os parametros com
+   o escopo do usuario logado (o aluno so consulta o proprio id_aluno).
+3. Monta tres coisas:
+   - dados:     a lista estruturada que o painel mostra (valores do banco);
+   - rascunho:  o texto padrao, com marcadores [[...]] no lugar dos valores;
+   - sinais:    informacoes qualitativas, sem numero e sem identificacao,
+                que a IA pode usar para deixar o texto mais acolhedor.
+4. Se a consulta nao devolve nada, a resposta diz que nao ha dado.
+   Nenhum valor e completado, estimado ou inventado (Anexo E.2).
+"""
+
 from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Request
 from sqlalchemy.engine import Connection
 
+from app import relogio
 from app.api.auth import Usuario
 from app.api.esquemas import AVISO_METODOLOGICO
-from app.api.permissoes import (ALUNO, COORDENACAO, DOCENTE, NUCLEO_APOIO, verificar_escopo_aluno)
+from app.api.permissoes import (ALUNO, COORDENACAO, DIRECAO, DOCENTE, NUCLEO_APOIO, verificar_escopo_aluno)
 from app.api.visibilidade import principais_visiveis
 from app.calculo.score import ROTULOS as ROTULOS_FATOR
 from app.chatbot import consultas_chat as sql
+from app.chatbot import cruzamento as cz
 from app.chatbot import intencoes as it
 from app.chatbot.filtros import CAMPOS, descrever, interpretar
 from app.chatbot.config_chat import obter_configuracao_chat
@@ -16,8 +34,13 @@ from datetime import date, timedelta
 
 from app.chatbot.texto import data_br, normalizar, numero_br
 
+# A visao vw_chat_risco_atual entrega o nivel no rotulo do B1 ("Crítico");
+# o JSON do chat devolve o codigo do SRS (CRITICO).
 NIVEL_DO_BANCO = {"Baixo": "BAIXO", "Moderado": "MODERADO", "Alto": "ALTO", "Crítico": "CRITICO"}
 
+# Auditoria 4.5-D: desde sql/b1_correcoes.sql, notas das disciplinas e medias
+# estao na mesma escala, de 0 a 10. O chatbot mostra o valor como esta no
+# banco e diz a escala.
 ESCALA_NOTAS_DISCIPLINA = "0 a 10"
 ESCALA_MEDIA_GERAL = "0 a 10"
 
@@ -43,8 +66,10 @@ PERFIS_EQUIPE = (DOCENTE, COORDENACAO, NUCLEO_APOIO)
 
 OPCOES_ALUNO = ["Minhas notas", "Minha frequência", "O que vence esta semana?", "Meu nível de risco",
                 "Falar com uma pessoa"]
-OPCOES_EQUIPE = ["Resumo de risco", "Alunos de maior risco", "Alunos com frequência abaixo de 70%",
-                 "Como o risco é calculado"]
+OPCOES_EQUIPE = ["Resumo de risco", "Alunos de maior risco", "Turmas com mais alunos em risco",
+                 "Cruze distância, renda e trabalho com o risco Alto", "Alunos com frequência abaixo de 70%"]
+OPCOES_DIRECAO = ["Cruze renda e horas de trabalho com o risco", "Turmas com mais alunos em risco",
+                  "Cruze frequência e média com o risco Crítico"]
 OPCOES_NAE = ["Resumo de risco", "Alunos de maior risco", "Alunos a mais de 20 km com frequência abaixo de 70%",
               "Como o risco é calculado"]
 
@@ -56,7 +81,7 @@ _ROMANOS = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6"}
 class Resultado:
     intencao: str
     rascunho: str
-    rodape: str = ""
+    rodape: str = ""  # texto obrigatorio (aviso metodologico, RN05) que a IA nao reescreve
     valores: dict[str, str] = field(default_factory=dict)
     detalhes: str = ""
     sinais: dict = field(default_factory=dict)
@@ -70,9 +95,13 @@ class Resultado:
     recusa: bool = False
     tentativa_burla: bool = False
     pode_humanizar: bool = False
-    livre: bool = False
+    livre: bool = False  # conversa sem dado (saudacao, ajuda, duvida geral): a IA escreve do zero
     id_aluno_alvo: str | None = None
 
+
+# ---------------------------------------------------------------------------
+# Textos fixos: recusas e respostas informativas nao passam pela IA.
+# ---------------------------------------------------------------------------
 
 def _janela() -> str:
     return obter_configuracao_chat().chat_janela_atendimento
@@ -135,6 +164,7 @@ def _fixo(intencao: str, usuario: Usuario) -> Resultado | None:
     if intencao not in textos:
         return None
     r = Resultado(intencao=intencao, rascunho=textos[intencao], opcoes=opcoes)
+    # Conversa livre: com a IA ligada, ela responde do proprio jeito; o texto acima e o plano B.
     r.livre = intencao in it.INTENCOES_DE_CONVERSA
     r.recusa = intencao in it.RECUSAS
     r.tentativa_burla = intencao == it.BURLA
@@ -146,6 +176,10 @@ def _fixo(intencao: str, usuario: Usuario) -> Resultado | None:
 def _sem_permissao(intencao: str, mensagem: str) -> Resultado:
     return Resultado(intencao=intencao, rascunho=mensagem, recusa=True)
 
+
+# ---------------------------------------------------------------------------
+# Disciplinas citadas na pergunta
+# ---------------------------------------------------------------------------
 
 def _tokens(nome: str) -> tuple[set[str], str | None]:
     partes = [_ROMANOS.get(p, p) for p in normalizar(nome).split()]
@@ -173,6 +207,10 @@ def disciplinas_citadas(pergunta: str, nomes: list[str]) -> list[str]:
     return melhores
 
 
+# ---------------------------------------------------------------------------
+# Intencoes do aluno
+# ---------------------------------------------------------------------------
+
 def _linhas(conexao: Connection, consulta, params: dict) -> list[dict]:
     return [dict(l) for l in conexao.execute(consulta, params).mappings().all()]
 
@@ -188,6 +226,7 @@ def _primeiro_nome(perfil: dict | None) -> str | None:
 
 
 def _com_nome(r: Resultado, perfil: dict | None, frase_com_nome: str, frase_sem_nome: str) -> str:
+    """O nome entra como marcador: a IA nunca ve o nome, o servidor coloca depois."""
     nome = _primeiro_nome(perfil)
     if nome:
         r.valores["NOME"] = nome
@@ -211,6 +250,7 @@ def _nomes_fatores(fatores) -> list[str]:
 
 
 def _disciplinas_do_aluno(conexao_chat: Connection, id_aluno: str, pergunta: str):
+    """Devolve (linhas filtradas, filtro aplicado, disciplina citada sem matricula)."""
     linhas = _linhas(conexao_chat, sql.DISCIPLINAS_DO_ALUNO, {"id_aluno": id_aluno, "limite": sql.LIMITE_LINHAS})
     minhas = [l["disciplina"] for l in linhas]
     citadas = disciplinas_citadas(pergunta, minhas)
@@ -333,7 +373,7 @@ def _intencao_disciplinas(intencao: str, conexao_chat: Connection, id_aluno: str
         if reprovadas:
             fecho += (f"\n\nEm [[QTD_REPROVADAS]] {_pl(reprovadas, 'disciplina', 'disciplinas')} a situação ficou como reprovação. Se quiser, o "
                       "núcleo de apoio pode te ajudar a montar um plano de estudos.")
-    if filtro:
+    if filtro:  # "e em Calculo II?": a abertura diz de qual disciplina se trata
         r.valores["DISCIPLINAS"] = _lista_pt(filtro)
         abertura = (abertura.replace("Estas são as suas notas", "Estas são as suas notas de [[DISCIPLINAS]]")
                     .replace("Esta é a sua frequência", "Esta é a sua frequência em [[DISCIPLINAS]]")
@@ -372,7 +412,7 @@ def _intencao_indicadores(intencao: str, conexao_chat: Connection, id_aluno: str
         abertura = _com_nome(r, _perfil_aluno(conexao_chat, id_aluno), "[[NOME]], sua", "Sua")
         r.rascunho = (f"{abertura} média atual em {r.referencia} é [[MEDIA_ATUAL]]. No semestre anterior, ela foi "
                       f"[[MEDIA_ANTERIOR]].{fecho}\n\nAs médias vão de {ESCALA_MEDIA_GERAL}.")
-    else:
+    else:  # PENDENCIAS
         r.valores = {"PENDENTES": _valor(ind["atividades_pendentes"])}
         pendentes = ind["atividades_pendentes"]
         r.sinais = {"tem_pendencias": bool(pendentes)}
@@ -400,7 +440,7 @@ def _quando(prazo: date, hoje: date) -> str:
 
 def _intencao_atividades(conexao_chat: Connection, id_aluno: str, pergunta: str,
                          hoje: date | None = None) -> Resultado:
-    hoje = hoje or date.today()
+    hoje = hoje or relogio.hoje()
     linhas = _linhas(conexao_chat, sql.ATIVIDADES_PENDENTES_DO_ALUNO, {"id_aluno": id_aluno, "limite": sql.LIMITE_LINHAS})
     r = Resultado(intencao=it.PENDENCIAS, rascunho="", consulta="ATIVIDADES_PENDENTES_DO_ALUNO", registros=len(linhas),
                   atalho=ATALHOS[it.PENDENCIAS], opcoes=OPCOES_ALUNO, pode_humanizar=True)
@@ -531,6 +571,10 @@ def _intencao_meu_risco(conexao_chat: Connection, id_aluno: str) -> Resultado:
     return r
 
 
+# ---------------------------------------------------------------------------
+# Intencoes da equipe
+# ---------------------------------------------------------------------------
+
 def _escopo_equipe(usuario: Usuario) -> tuple[str, dict] | None:
     if usuario.perfil == DOCENTE and usuario.id_professor:
         return "DOCENTE", {"id_professor": usuario.id_professor}
@@ -546,7 +590,7 @@ def _intencao_resumo_risco(conexao_chat: Connection, usuario: Usuario) -> Result
     tipo, params = escopo
     consulta = sql.RESUMO_RISCO_DOCENTE if tipo == "DOCENTE" else sql.RESUMO_RISCO_CURSO
     linhas = _linhas(conexao_chat, consulta, params)
-    if usuario.perfil == NUCLEO_APOIO:
+    if usuario.perfil == NUCLEO_APOIO:  # o nucleo ve so alunos com alerta (Anexo E)
         linhas = [l for l in linhas if l["nivel_risco"] in (NIVEL_CRITICO, NIVEL_ALTO)]
     por_nivel = {l["nivel_risco"]: int(l["total"]) for l in linhas if l["nivel_risco"]}
     r = Resultado(intencao=it.RESUMO_RISCO, rascunho="", registros=sum(por_nivel.values()),
@@ -590,16 +634,21 @@ def _intencao_maior_risco(conexao_chat: Connection, usuario: Usuario, intencao: 
     if not linhas:
         r.rascunho = prefixo + f"Não há alunos com risco Alto ou Crítico em {r.filtros['escopo']}."
         return r
+    total = int(linhas[0]["total"])
+    r.registros = total
     r.referencia = data_br(max(str(l["data_avaliacao"]) for l in linhas))
     r.dados = [{"matricula": l["id_aluno"], "nome": l["nome_ficticio"], "semestre": l["semestre_atual"],
+                "score": l["score"],
                 "nivel": NIVEL_DO_BANCO.get(l["nivel_risco"], l["nivel_risco"]),
                 "data_avaliacao": data_br(l["data_avaliacao"])} for l in linhas]
-    r.detalhes = "\n".join(f"• {l['nome_ficticio']} ({l['id_aluno']}): {l['nivel_risco']}\n"
-                           f"  semestre {_valor(l['semestre_atual'])}" for l in linhas)
-    r.valores = {"QTD": str(len(linhas))}
+    r.detalhes = "\n".join(f"• {l['nome_ficticio']} ({l['id_aluno']}): {l['nivel_risco']}"
+                           + (f", score {l['score']}" if l["score"] is not None else "")
+                           + f"\n  semestre {_valor(l['semestre_atual'])}" for l in linhas)
+    r.valores = {"QTD": str(total), "MOSTRADOS": str(len(linhas))}
     r.pode_humanizar = True
-    r.rascunho = (prefixo + f"Encontrei [[QTD]] {_pl(len(linhas), 'aluno', 'alunos')} com risco Crítico ou Alto em {r.filtros['escopo']}, "
-                  f"começando pelos críticos (mostro até {sql.LIMITE_LISTA_RISCO}):\n\n[[DETALHES]]\n\n"
+    corte = f" Mostro os [[MOSTRADOS]] de maior score primeiro." if total > len(linhas) else ""
+    r.rascunho = (prefixo + f"Há [[QTD]] {_pl(total, 'aluno', 'alunos')} com risco Crítico ou Alto em {r.filtros['escopo']}."
+                  f"{corte}\n\n[[DETALHES]]\n\n"
                   "Para ver os detalhes e registrar uma ação, abra a ficha de cada aluno no painel.")
     r.rodape = AVISO_METODOLOGICO
     return r
@@ -613,6 +662,7 @@ def _intencao_busca(conexao_chat: Connection, usuario: Usuario, pergunta: str) -
     tipo, params = escopo
     busca = interpretar(pergunta)
     avisos = []
+    # Distancia e dado socioeconomico: so o nucleo de apoio ve o valor (app/api/visibilidade.py).
     if any(f.campo == "distancia" for f in busca.filtros) and usuario.perfil != NUCLEO_APOIO:
         busca.filtros = [f for f in busca.filtros if f.campo != "distancia"]
         avisos.append("A distância de casa é um dado socioeconômico que só o núcleo de apoio consulta, por isso "
@@ -621,7 +671,7 @@ def _intencao_busca(conexao_chat: Connection, usuario: Usuario, pergunta: str) -
         avisos.append("Ignorei o valor de " + _lista_pt(busca.descartados) + " porque ficou fora da escala "
                       "(frequência vai de 0 a 100% e média de 0 a 10).")
     niveis = list(busca.niveis)
-    if usuario.perfil == NUCLEO_APOIO:
+    if usuario.perfil == NUCLEO_APOIO:  # o nucleo ve so alunos com alerta (Anexo E)
         niveis = [n for n in (niveis or [NIVEL_CRITICO, NIVEL_ALTO]) if n in (NIVEL_CRITICO, NIVEL_ALTO)]
         if not niveis:
             niveis = [NIVEL_CRITICO, NIVEL_ALTO]
@@ -653,6 +703,7 @@ def _intencao_busca(conexao_chat: Connection, usuario: Usuario, pergunta: str) -
     conta = conexao_chat.execute(sql.CONTAGEM_BUSCA_ALUNOS, todos).mappings().first()
     total = int(conta["total"]) if conta else 0
     r.registros = total
+    # "morando a mais de 20 km, com frequencia abaixo de 70% e media abaixo de 5"
     moradia = [d for d in descricoes if d.startswith(("morando", "do ", "depois do", "a partir do", "antes do", "até o"))]
     outros = [d for d in descricoes if d not in moradia]
     criterios = ", ".join(moradia + (["com " + _lista_pt(outros)] if outros else []))
@@ -706,6 +757,88 @@ def _intencao_busca(conexao_chat: Connection, usuario: Usuario, pergunta: str) -
     return r
 
 
+def _escopo_agregado(usuario: Usuario) -> tuple[str, dict] | None:
+    if usuario.perfil == DIRECAO:
+        return "a instituição", {"id_curso": usuario.id_curso, "id_professor": None}
+    escopo = _escopo_equipe(usuario)
+    if escopo is None:
+        return None
+    tipo, params = escopo
+    if tipo == "DOCENTE":
+        return "suas turmas", {"id_curso": None, "id_professor": params["id_professor"]}
+    return "seu curso", {"id_curso": params["id_curso"], "id_professor": None}
+
+
+def _intencao_cruzamento(conexao_chat: Connection, usuario: Usuario, pergunta: str) -> Resultado:
+    escopo = _escopo_agregado(usuario)
+    opcoes = OPCOES_DIRECAO if usuario.perfil == DIRECAO else OPCOES_EQUIPE
+    if escopo is None:
+        return _sem_permissao(it.CRUZAMENTO, "Seu usuário não está vinculado a turmas ou a um curso.")
+    nome_escopo, params = escopo
+    pedido = cz.interpretar(pergunta)
+    avisos = []
+    if usuario.perfil == DOCENTE and any(d.socio for d in pedido.dimensoes):
+        pedido.dimensoes = [d for d in pedido.dimensoes if not d.socio]
+        pedido.filtros = [f for f in pedido.filtros if not f[0].socio]
+        avisos.append("Dados socioeconômicos (renda, trabalho, distância) não entram nos cruzamentos do perfil docente.")
+    if usuario.perfil == NUCLEO_APOIO:
+        avisos.append("O núcleo de apoio vê só alunos com alerta, então o cruzamento considera apenas risco Alto e Crítico.")
+    r = Resultado(intencao=it.CRUZAMENTO, rascunho="", consulta="CRUZAMENTO", opcoes=opcoes,
+                  atalho=ATALHOS[it.RESUMO_RISCO])
+    if not pedido.dimensoes:
+        r.rascunho = ("Diga quais dados quer cruzar com o risco. Posso usar distância de casa, tempo de deslocamento, "
+                      "renda familiar, renda por pessoa, horas de trabalho, horas de estudo, frequência, média, "
+                      "atividades pendentes e semestre. Por exemplo: \"cruze distância, renda e horas de trabalho e "
+                      "diga quantos estão em risco alto\"." + ("\n\n" + " ".join(avisos) if avisos else ""))
+        return r
+    linhas = _linhas(conexao_chat, sql.CRUZAMENTO, {**params, "limite": sql.LIMITE_CRUZAMENTO})
+    if usuario.perfil == NUCLEO_APOIO:
+        linhas = [l for l in linhas if l["nivel_risco"] in (NIVEL_CRITICO, NIVEL_ALTO)]
+    analise = cz.analisar(linhas, pedido)
+    texto, dados = cz.redigir(analise, pedido, f"de {nome_escopo}" if nome_escopo != "a instituição" else "da instituição")
+    r.registros = analise.total
+    r.dados = dados
+    r.filtros = {"escopo": nome_escopo, "dimensoes": [d.nome for d in pedido.dimensoes],
+                 "alvo": [NIVEL_DO_BANCO[n] for n in pedido.alvo], "criterios": analise.filtros,
+                 "grupo_minimo": cz.GRUPO_MINIMO}
+    r.rascunho = texto + ("\n\n" + " ".join(avisos) if avisos else "")
+    r.rodape = AVISO_METODOLOGICO
+    return r
+
+
+def _intencao_turmas(conexao_chat: Connection, usuario: Usuario) -> Resultado:
+    escopo = _escopo_agregado(usuario)
+    opcoes = OPCOES_DIRECAO if usuario.perfil == DIRECAO else OPCOES_EQUIPE
+    if escopo is None:
+        return _sem_permissao(it.RANKING_TURMAS, "Seu usuário não está vinculado a turmas ou a um curso.")
+    nome_escopo, params = escopo
+    linhas = _linhas(conexao_chat, sql.RANKING_TURMAS, {**params, "limite": sql.LIMITE_TURMAS})
+    r = Resultado(intencao=it.RANKING_TURMAS, rascunho="", consulta="RANKING_TURMAS", opcoes=opcoes,
+                  registros=len(linhas), filtros={"escopo": nome_escopo}, atalho=ATALHOS[it.RESUMO_RISCO])
+    if not linhas:
+        r.rascunho = f"Não encontrei turmas com pelo menos 5 alunos avaliados em {nome_escopo}."
+        return r
+
+    def item(l) -> str:
+        n, c, a = int(l["alunos"]), int(l["criticos"]), int(l["altos"])
+        return (f"• {l['disciplina']} ({l['id_turma']}): {_pct_br(c + a, n)} em Alto ou Crítico\n"
+                f"  {c} {_pl(c, 'crítico', 'críticos')} e {a} {_pl(a, 'alto', 'altos')} de {n} alunos"
+                + (f" · score médio {int(l['score_medio'])}" if l["score_medio"] is not None else ""))
+
+    r.dados = [{"turma": l["id_turma"], "disciplina": l["disciplina"], "periodo": l["periodo_letivo"],
+                "alunos": int(l["alunos"]), "criticos": int(l["criticos"]), "altos": int(l["altos"]),
+                "score_medio": None if l["score_medio"] is None else int(l["score_medio"])} for l in linhas]
+    r.rascunho = (f"Estas são as turmas de {nome_escopo} com maior proporção de alunos em risco Alto ou Crítico "
+                  f"(só turmas com 5 alunos ou mais):\n\n" + "\n".join(item(l) for l in linhas)
+                  + "\n\nNa ficha de cada aluno você vê os fatores que mais pesaram.")
+    r.rodape = AVISO_METODOLOGICO
+    return r
+
+
+def _pct_br(parte: int, total: int) -> str:
+    return (f"{100 * parte / total:.0f}%" if total else "0%")
+
+
 def _intencao_aluno_especifico(request: Request, conexao_api: Connection, conexao_chat: Connection,
                                usuario: Usuario, matricula: str) -> Resultado:
     try:
@@ -752,7 +885,7 @@ def _intencao_aluno_especifico(request: Request, conexao_api: Connection, conexa
     if fatores:
         partes.append("• Fatores que mais pesaram: " + _lista_pt([ROTULOS_FATOR.get(f, f) for f in fatores[:3]]))
     pendentes = _linhas(conexao_chat, sql.ATIVIDADES_PENDENTES_DO_ALUNO, {"id_aluno": matricula, "limite": sql.LIMITE_LINHAS})
-    atrasadas = [l for l in pendentes if l["prazo_em"] < date.today()]
+    atrasadas = [l for l in pendentes if l["prazo_em"] < relogio.hoje()]
     if atrasadas:
         partes = [p if not p.startswith("• Atividades pendentes") else
                   p + f"\n  {len(atrasadas)} {_pl(len(atrasadas), 'já atrasada', 'já atrasadas')}" for p in partes]
@@ -763,6 +896,10 @@ def _intencao_aluno_especifico(request: Request, conexao_api: Connection, conexa
     r.rodape = AVISO_METODOLOGICO
     return r
 
+
+# ---------------------------------------------------------------------------
+# Ponto de entrada
+# ---------------------------------------------------------------------------
 
 def executar(intencao: str, matriculas: list[str], pergunta: str, usuario: Usuario, request: Request,
              conexao_api: Connection, conexao_chat: Connection) -> Resultado:
@@ -790,6 +927,12 @@ def executar(intencao: str, matriculas: list[str], pergunta: str, usuario: Usuar
             return _intencao_meu_risco(conexao_chat, id_aluno)
         return _fixo(it.NAO_ENTENDI, usuario)
 
+    if usuario.perfil in PERFIS_EQUIPE + (DIRECAO,):
+        if intencao == it.CRUZAMENTO:
+            return _intencao_cruzamento(conexao_chat, usuario, pergunta)
+        if intencao == it.RANKING_TURMAS:
+            return _intencao_turmas(conexao_chat, usuario)
+
     if usuario.perfil in PERFIS_EQUIPE:
         if intencao == it.ALUNO_ESPECIFICO and matriculas:
             return _intencao_aluno_especifico(request, conexao_api, conexao_chat, usuario, matriculas[0])
@@ -804,5 +947,11 @@ def executar(intencao: str, matriculas: list[str], pergunta: str, usuario: Usuar
                 "Para ver a situação de um aluno, informe a matrícula dele na pergunta."))
         return _fixo(it.NAO_ENTENDI, usuario)
 
+    if usuario.perfil == DIRECAO:
+        r = _sem_permissao(intencao, "Pelo seu perfil, respondo só com números agregados, sem identificar alunos. "
+                                     "Peça um cruzamento, por exemplo: \"cruze renda e horas de trabalho com o risco "
+                                     "Alto\", ou as turmas com mais alunos em risco.")
+        r.opcoes = OPCOES_DIRECAO
+        return r
     return _sem_permissao(intencao, "Seu perfil não consulta dados de alunos pelo chat. Use os relatórios "
                                     "agregados do painel.")

@@ -23,6 +23,10 @@ streamlit>=1.50.0
 plotly>=5.24
 pandas>=2.2
 
+# Ficha em PDF (RF21) e QR code do segundo fator (RF15)
+fpdf2>=2.8
+segno>=1.6
+
 # Testes e auditoria
 pytest>=8.3
 pip-audit>=2.7

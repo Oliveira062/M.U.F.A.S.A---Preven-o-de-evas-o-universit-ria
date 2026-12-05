@@ -1,3 +1,5 @@
+"""Coordenacao: hub (painel do curso), alunos do curso e aprovacao de parametros."""
+
 import html
 
 import streamlit as st
@@ -9,6 +11,7 @@ from paginas.admin import tabela_parametros
 
 
 def _atencao():
+    """Figma P2: "Precisam de atencao agora" - os 4 alertas mais prioritarios da fila."""
     ui.titulo_painel("Precisam de atenção agora", "Somente a Coordenação e o NAE responsável veem nomes nesta visão")
     r = cliente.get("/api/v1/alertas", limite=4)
     if not r["itens"]:
@@ -29,6 +32,73 @@ def _atencao():
             ui.ir("alunos")
 
 
+def _mudancas():
+    with ui.secao("O que mudou desde ontem", "Últimas 24 horas no curso", chave="mudancas"):
+        m = cliente.get("/api/v1/paineis/mudancas")
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            ui.card("Subiram de faixa", len(m["subiram"]), "risco maior que ontem", "trending-up")
+        with c2:
+            ui.card("Saíram de Crítico", len(m["sairam_do_critico"]), "melhoraram desde ontem", "trending-down")
+        with c3:
+            ui.card("Alertas que venceram", len(m["alertas_vencidos"]), "sem primeira ação no prazo", "clock")
+        with c4:
+            ui.card("Alertas novos", m["alertas_novos"], f"{m['alertas_encerrados']} encerrados no período", "bell-ring")
+        grupos = [("Subiram de faixa", m["subiram"]), ("Saíram de Crítico", m["sairam_do_critico"]),
+                  ("Desceram de faixa", m["desceram"])]
+        if not any(lista for _, lista in grupos) and not m["alertas_vencidos"]:
+            st.caption("Nada mudou nas últimas 24 horas.")
+            return
+        abas = st.tabs([f"{t} ({len(l)})" for t, l in grupos] + [f"Alertas vencidos ({len(m['alertas_vencidos'])})"])
+        for aba, (_, lista) in zip(abas, grupos):
+            with aba:
+                if not lista:
+                    st.caption("Ninguém neste grupo.")
+                    continue
+                ui.grade(["Aluno", "Antes", "Agora"],
+                         [[ui.link_ficha(i["nome"], i["matricula"]),
+                           f'{ui.selo(i["nivel_antes"])} <small>{i["score_antes"]}</small>',
+                           f'{ui.selo(i["nivel_agora"])} <small>{i["score_agora"]}</small>'] for i in lista[:50]],
+                         rotulo="Mudanças de faixa")
+        with abas[-1]:
+            if not m["alertas_vencidos"]:
+                st.caption("Nenhum alerta venceu nas últimas 24 horas.")
+            else:
+                ui.grade(["Aluno", "Nível", "Venceu em", "Responsável"],
+                         [[ui.link_ficha(v["nome"], v["id_aluno"]), ui.selo(v["nivel"]), ui.txt(ui.data_br(v["prazo_em"])),
+                           ui.txt(v.get("responsavel") or "não atribuído")] for v in m["alertas_vencidos"][:50]],
+                         rotulo="Alertas vencidos")
+
+
+def turmas():
+    perfil = st.session_state.get("perfil")
+    ui.cabecalho("Turmas e professores", "Cada matéria com o professor responsável e quantos alunos estão em risco "
+                 "Alto ou Crítico", "Coordenação acadêmica" if perfil == "COORDENACAO" else "Gestão")
+    with ui.secao():
+        r = cliente.get("/api/v1/paineis/turmas")
+        itens = r["itens"]
+        busca = st.text_input("Buscar matéria ou professor", max_chars=60, placeholder="Ex.: Cálculo ou Helena")
+        if busca:
+            alvo = busca.strip().lower()
+            itens = [i for i in itens if alvo in (i["materia"] or "").lower() or alvo in (i["professor"] or "").lower()]
+        professores = len({i["id_professor"] for i in itens if i["id_professor"]})
+        ui.resumo([("turmas", len(itens), "neutro"), ("professores", professores, "neutro"),
+                   ("sem professor", sum(1 for i in itens if not i["professor"]), "alerta" if any(
+                       not i["professor"] for i in itens) else "ok")])
+        ui.grade(["Matéria", "Professor", "Turno", ("Alunos", "d"), ("Em risco", "d")],
+                 [[ui.cel_dupla(i["materia"], f"{i['id_turma']} · {i['semestre'] or '—'}º semestre"),
+                   ui.txt(i["professor"] or "sem professor"), ui.txt(i["turno"]), ui.txt(i["alunos"]),
+                   ui.txt("suprimido" if i["em_risco"] is None else f"{i['em_risco']} ({ui.numero_br(i['em_risco_pct'])}%)")]
+                  for i in itens],
+                 "Em risco = alunos da turma com nível Alto ou Crítico no cálculo mais recente."
+                 + (" Grupos com menos de 5 alunos aparecem como suprimido." if r.get("minimo_grupo") else ""),
+                 "Turmas e professores")
+        ui.botao_exportar([{"turma": i["id_turma"], "materia": i["materia"], "professor": i["professor"],
+                            "turno": i["turno"], "alunos": i["alunos"], "em_risco": i["em_risco"]} for i in itens],
+                          ["turma", "materia", "professor", "turno", "alunos", "em_risco"], "Turmas e professores",
+                          "turmas_professores.csv")
+
+
 def hub():
     conta = st.session_state.get("conta", {})
     curso = conta.get("curso") or "Curso"
@@ -40,6 +110,7 @@ def hub():
                   unsafe_allow_html=True)
     with dir_:
         f = paineis.filtros()
+    _mudancas()
     paineis.painel("COORDENACAO", f=f, atencao=_atencao)
     with st.container(key="banner"):
         a, b = st.columns([3, 1], vertical_alignment="center")

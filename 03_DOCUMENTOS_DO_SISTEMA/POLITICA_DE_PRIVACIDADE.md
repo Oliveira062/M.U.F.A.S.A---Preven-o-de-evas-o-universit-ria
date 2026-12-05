@@ -42,6 +42,7 @@ Usamos só os dados necessários para a finalidade de apoio à permanência estu
 - Raça, cor, etnia, gênero, religião, nacionalidade, deficiência, forma de ingresso por cota e bairro **não entram no cálculo** do nível de risco (SRS, RN21; LGPD, art. 6º, IX).
 - O bairro e a idade constam do cadastro acadêmico. A idade é usada só para aplicar as regras de proteção a menores de 18 anos. O bairro não é usado no cálculo nem exibido às equipes.
 - Não usamos seus dados para publicidade, venda ou qualquer finalidade comercial.
+- Quando a coordenação, a direção ou o núcleo de apoio pedem ao assistente um cruzamento de dados (por exemplo, distância de casa, renda e horas de trabalho comparadas ao nível de risco), a resposta traz só contagens e percentuais por faixa. Nenhum nome ou matrícula aparece, e todo grupo com menos de 5 estudantes é escondido. Docentes não cruzam dados socioeconômicos.
 
 ## 4. Como funciona o nível de risco
 
@@ -69,18 +70,21 @@ Os dados ficam dentro da universidade e só são vistos pelos perfis da tabela a
 | Endereço IP nos registros de acesso | 6 meses (Marco Civil da Internet, art. 15) |
 | Demais registros de acesso | [prazo a definir pelo encarregado] |
 | Consentimentos e revogações | Enquanto durar o tratamento e pelo prazo necessário para comprovar a regularidade |
-| Histórico de conversas com o chatbot | [prazo a definir pelo encarregado; sugestão: até o fim do período letivo seguinte] |
+| Histórico de conversas com o chatbot | 180 dias para você reabrir a conversa (configurável em `CHAT_RETENCAO_DIAS`); só você vê suas conversas. A avaliação 👍/👎 fica junto da resposta e entra só em contagens na auditoria do assistente |
 
 ## 7. Como protegemos
 
 Medidas implementadas no back-end do MUFASA:
 
 - senhas guardadas apenas como resumo bcrypt; a matrícula sozinha nunca dá acesso;
+- segundo fator no login do aluno, com aplicativo autenticador e códigos de recuperação de uso único;
+- dados socioeconômicos cifrados no banco (AES-256) e dados de apoio cifrados com chave própria;
+- ficha em PDF com aviso de confidencialidade em todas as páginas e registro de quem exportou;
 - bloqueio temporário após 5 tentativas de login erradas e sessão que expira em 30 minutos;
 - verificação de permissão no servidor em toda requisição, com registro de cada acesso a dado individual;
 - consultas ao banco parametrizadas, para impedir injeção de SQL;
 - conexão ao banco com usuário de privilégio mínimo e trilha de auditoria que não pode ser alterada;
-- redirecionamento obrigatório para HTTPS em produção.
+- redirecionamento obrigatório para HTTPS em produção, com proxy e certificado (ver `docs/08_HTTPS.md`).
 
 Nenhum sistema é imune a incidentes. Se ocorrer um incidente que possa trazer risco ou dano relevante, a universidade comunicará a Autoridade Nacional de Proteção de Dados (ANPD) e os titulares afetados (LGPD, art. 48).
 

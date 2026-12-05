@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Liga o MUFASA no macOS ou Linux e abre o painel no navegador.
+# Uso: ./iniciar_mufasa.sh   (pode rodar quantas vezes quiser)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -17,17 +19,17 @@ fi
 echo "[ok] Docker no ar."
 
 echo "Preparando a versao desta pasta..."
-docker build -q -t mufasa:1.1.0 . >/dev/null
+docker build -q -t mufasa:1.3.0 . >/dev/null
 if [ ! -f .env ]; then
   echo "Primeira vez neste computador: criando o arquivo .env..."
-  docker run --rm -u root -v "$PWD:/app" mufasa:1.1.0 python -m scripts.configurar --docker
+  docker run --rm -u root -v "$PWD:/app" mufasa:1.3.0 python -m scripts.configurar --docker
 fi
 echo "[ok] Configuracao (.env) encontrada."
 if [ -f groq.env ]; then
-  docker run --rm -u root -v "$PWD:/app" mufasa:1.1.0 python -m scripts.configurar --chaves
+  docker run --rm -u root -v "$PWD:/app" mufasa:1.3.0 python -m scripts.configurar --chaves
 fi
 
-docker compose up -d
+docker compose up -d --remove-orphans
 
 echo "Esperando o painel ficar pronto..."
 for _ in $(seq 120); do

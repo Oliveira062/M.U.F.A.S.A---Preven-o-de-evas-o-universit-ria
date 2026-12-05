@@ -1,3 +1,5 @@
+"""Encarregado de dados (Figma Parte 6): trilha de auditoria e pedidos dos titulares (LGPD art. 18 e 37)."""
+
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
@@ -15,6 +17,44 @@ RESPOSTAS = {"Em análise": "EM_ANALISE", "Atendida": "ATENDIDA", "Negada": "NEG
 def hub():
     ui.cabecalho("Trilha de auditoria LGPD", "Quem acessou o quê e quando · somente leitura · ler esta trilha também "
                  "fica registrado", "Encarregado de dados")
+    _trilha()
+    _avaliacoes_chat()
+
+
+def _avaliacoes_chat():
+    if not cliente.servico_disponivel("chat"):
+        return
+    with ui.secao():
+        with ui.painel("avaliacoes_chat"):
+            ui.titulo_painel("Avaliações do assistente", "👍 e 👎 dados pelos usuários a cada resposta, por tipo de "
+                             "pergunta · alimenta a auditoria do chatbot")
+            dias = st.segmented_control("Período", [7, 30, 90], default=30, format_func=lambda d: f"{d} dias",
+                                        key="aval_dias") or 30
+            try:
+                r = cliente.chamar("GET", "/api/v1/chat/avaliacoes", servico="chat", params={"dias": dias})
+            except cliente.ErroAPI as e:
+                st.caption(e.mensagem)
+                return
+            a, b, c = st.columns(3)
+            with a:
+                ui.card("Respostas no período", r["respostas"], f"últimos {dias} dias", "message-circle")
+            with b:
+                ui.card("Marcadas como úteis", r["uteis"], "👍", "thumbs-up")
+            with c:
+                ui.card("Marcadas como não úteis", r["nao_uteis"], "👎 revisar primeiro", "thumbs-down")
+            if not r["itens"]:
+                st.caption("Nenhuma resposta no período.")
+                return
+            linhas = [{"Tipo de pergunta": (i["intencao"] or "—").replace("_", " ").capitalize(),
+                       "Respostas": i["respostas"], "Úteis": i["uteis"], "Não úteis": i["nao_uteis"],
+                       "% avaliadas": round(100 * (i["uteis"] + i["nao_uteis"]) / i["respostas"], 1)
+                       if i["respostas"] else 0} for i in r["itens"]]
+            ui.grade(list(linhas[0]), [[ui.txt(v) for v in l.values()] for l in linhas],
+                     rotulo="Avaliações do assistente por tipo de pergunta")
+            ui.botao_exportar(linhas, list(linhas[0]), "Avaliações do assistente", "avaliacoes_assistente.csv")
+
+
+def _trilha():
     c1, c2, c3 = st.columns(3)
     matricula = c1.text_input("Matrícula do aluno", max_chars=7).strip().upper() or None
     perfil = c2.selectbox("Perfil de quem acessou", PERFIS)

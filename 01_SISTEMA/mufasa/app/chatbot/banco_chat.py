@@ -1,3 +1,12 @@
+"""
+Conexao do chatbot com o banco (RN06, Anexo D.2).
+
+O chatbot usa o perfil mufasa_chat, que so enxerga as visoes vw_chat_*
+(sem dado socioeconomico, sem saude, sem senha) e as tabelas chat_*.
+Mesmo que alguem consiga mudar o que o chatbot consulta, o banco recusa
+tudo o que esta fora dessas visoes.
+"""
+
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine
@@ -19,7 +28,8 @@ def obter_engine_chat() -> Engine:
         return banco.obter_engine()
     if _engine_chat is None:
         _engine_chat = create_engine(url.get_secret_value(), pool_pre_ping=True, pool_size=3,
-                                     max_overflow=2, echo=False, hide_parameters=True)
+                                     max_overflow=2, echo=False, hide_parameters=True,
+                                     pool_timeout=10, connect_args={"connect_timeout": 5})
     return _engine_chat
 
 

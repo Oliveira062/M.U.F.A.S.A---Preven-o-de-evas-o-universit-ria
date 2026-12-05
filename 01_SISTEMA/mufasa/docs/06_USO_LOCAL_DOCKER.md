@@ -258,6 +258,12 @@ Guarde o `backup_mufasa.dump` junto com uma cópia do `.env`. Um não serve sem 
 
 ---
 
+**Backup automático.** O serviço `backup` do Docker faz uma cópia do banco todo dia na pasta `backups/`, testa a restauração num banco temporário (`mufasa_restauro`) e apaga as cópias com mais de `BACKUP_DIAS` dias (padrão 7). O resultado de cada execução fica em `backups/backup.log`. Os comandos acima continuam valendo para uma cópia na hora.
+
+### Modo simulação
+
+`INICIAR_SIMULACAO.bat` liga o mesmo sistema num banco separado (`mufasa_simulacao`) e roda um semestre letivo acelerado, com alunos, equipe e assistente agindo sozinhos. `PARAR_SIMULACAO.bat` volta ao banco principal, que não é alterado. Passo a passo em `docs/07_SIMULACAO.md`.
+
 ## Passo 10 — Atualizar para uma versão nova
 
 1. Faça o backup (passo 9).
