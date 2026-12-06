@@ -2,6 +2,15 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.6.2 — 06/12/2026
+
+**Acesso pela internet com o ngrok**
+- O painel pode ser aberto de qualquer lugar em `https://squid-grandson-unclog.ngrok-free.dev`, sem servidor e sem abrir porta no roteador.
+- Novos `INICIAR_NGROK.bat` e `PARAR_NGROK.bat` (e `iniciar_ngrok.sh` / `parar_ngrok.sh`). O túnel roda como serviço `ngrok` do Docker, no perfil `ngrok`; sem Docker, o script usa o ngrok instalado no Windows.
+- Token e domínio ficam em `ngrok.env`, fora do Git, do Docker e do GitHub. Modelo vazio em `ngrok.env.example`.
+- `PARAR_MUFASA.bat` também fecha o túnel. Ver `docs/11_ACESSO_PELA_INTERNET.md`.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.6.2`.
+
 ## 1.6.1 — 06/12/2026
 
 **Arena da Savana: luta 3D contra Otoniel**

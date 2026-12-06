@@ -107,6 +107,10 @@ RPG de turnos offline dentro da Jornada: o XP vira pontos de atributo, a luta ac
 
 A primeira região ganhou cena 3D desenhada ao vivo com three.js: modelos animados de Otoniel e do leão do aluno, golpes de avançar, bater e voltar, magias com projétil, luz de foco com sombra e cor souls, música própria e o botão "Gráficos" com qualidade automática para manter a luta fluida. Detalhes em `docs/10_ARENA_DA_SAVANA.md`, seção 4.
 
+## Etapa 10 — Versão 1.6.2: acesso pela internet (06/12/2026)
+
+O painel ganhou um endereço público fixo pelo ngrok, para apresentar o sistema a quem está em outro lugar sem contratar servidor. O túnel é mais um serviço do Docker, ligado por `INICIAR_NGROK.bat`, e o token fica num arquivo que nunca vai para o GitHub. Detalhes em `docs/11_ACESSO_PELA_INTERNET.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |

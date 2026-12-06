@@ -9,7 +9,7 @@
 
 x-app: &app
   build: .
-  image: mufasa:1.6.1
+  image: mufasa:1.6.2
   env_file: .env
   restart: unless-stopped
   volumes:
@@ -34,7 +34,7 @@ services:
   # Roda uma vez: monta o banco se ainda nao existir (dump do B1 + sql/ + contas).
   montar:
     build: .
-    image: mufasa:1.6.1
+    image: mufasa:1.6.2
     env_file: .env
     command: ["python", "-m", "scripts.montar_banco", "--sim", "--se-nao-existir"]
     # Tarefa de uma vez so; roda como root para poder gravar credenciais/ na
@@ -113,6 +113,16 @@ services:
       - painel
       - api
       - chat
+    restart: unless-stopped
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    profiles: ["ngrok"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    command: ["http", "painel:8501", "--url", "https://${NGROK_DOMINIO:-}", "--log", "stdout"]
+    depends_on:
+      - painel
     restart: unless-stopped
 
 volumes:
