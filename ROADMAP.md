@@ -43,6 +43,10 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.6.1 (06/12/2026)
+
+- Luta 3D ao vivo contra Otoniel na primeira região (three.js), com golpes de avançar e voltar, magias, luz e sombra, música própria, interface da luta refeita e botão Gráficos com qualidade automática.
+
 ## Feito na 1.6.0 (05/12/2026)
 
 - Arena da Savana: RPG de turnos offline ligado à Jornada, com luta 2D vista de cima, anel de tempo, selos e ímpeto, 4 classes, 24 itens, trilha de 5 regiões com 5 Mestres, lore com o guia Jeff, ciclos (NG+), duelos contra ecos e demonstração para a administração.
@@ -59,6 +63,7 @@
 
 - [ ] Aviso da Jornada por e-mail.
 - [ ] Certificado por nível, app Android e entregas reais do Open LMS.
+- [ ] Arena: modelos 3D das criaturas da trilha e dos outros quatro Mestres, no mesmo padrão da luta contra Otoniel.
 - [ ] Arena: teste com NVDA e TalkBack e conferência do tempo do anel no servidor, se a Arena passar a dar algo além de visual.
 
 ## Feito na 1.3.0 (05/12/2026)

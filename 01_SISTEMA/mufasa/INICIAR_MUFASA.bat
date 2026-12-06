@@ -38,22 +38,22 @@ echo [ok] Docker no ar.
 
 REM 2. Atualiza a imagem com o codigo desta pasta (rapido quando nada mudou).
 echo Preparando a versao desta pasta (na primeira vez leva alguns minutos)...
-docker build -q -t mufasa:1.6.0 . >nul
+docker build -q -t mufasa:1.6.1 . >nul
 if errorlevel 1 (
-  docker build -t mufasa:1.6.0 .
+  docker build -t mufasa:1.6.1 .
   goto :fim_erro
 )
 
 REM 3. Primeira vez: cria o .env com senhas novas.
 if exist ".env" goto :env_ok
 echo Primeira vez neste computador: criando o arquivo .env...
-docker run --rm -u root -v "%cd%:/app" mufasa:1.6.0 python -m scripts.configurar --docker
+docker run --rm -u root -v "%cd%:/app" mufasa:1.6.1 python -m scripts.configurar --docker
 if errorlevel 1 goto :fim_erro
 :env_ok
 echo [ok] Configuracao (.env) encontrada.
 
 REM 4. Chave da Groq: copia do groq.env para o .env, se o arquivo existir.
-if exist "groq.env" docker run --rm -u root -v "%cd%:/app" mufasa:1.6.0 python -m scripts.configurar --chaves
+if exist "groq.env" docker run --rm -u root -v "%cd%:/app" mufasa:1.6.1 python -m scripts.configurar --chaves
 
 REM 5. Sobe tudo. Na primeira vez o banco e montado (pode levar alguns minutos).
 docker compose up -d --remove-orphans

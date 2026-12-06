@@ -25,9 +25,14 @@ CHEFES_NOME = {"Otoniel": "otoniel", "Rogério": "rogerio", "Luan": "luan", "Jos
 SITUACAO = {"vencida": "Vencida", "disponivel": "Disponível", "bloqueada": "Bloqueada", "preparando": "Preparando"}
 
 
+FUNDO_HISTORIA = {"regiao1": "r1/fundo_trilha1.webp", "antes1": "r1/fundo_chefe.webp", "chefe1": "r1/fundo_chefe.webp"}
+
+
 def _css():
     c = ui.COR
     ui.css(f"""
+    .mf-site-rodape {{ font-size:9.5px !important; line-height:13px !important; opacity:.5; margin-top:56px !important; }}
+    .mf-site-rodape .mf-equipe {{ font-size:9px !important; }}
     .mf-ar-jeff {{ display:flex; gap:14px; align-items:center; padding:12px 16px; border-radius:12px;
       background:#1d1610; border:1px solid #4d3a24; color:#e8dcc4; font-family:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif; }}
     .mf-ar-jeff b {{ color:#f2c46a; font-weight:normal; letter-spacing:.04em; }}
@@ -114,6 +119,19 @@ def _cena(luta):
     return av.cena(regiao, (etapa - 1 + extra.get("cenario", 0)) % 4, etapa == 5, ini, luta["jogador"].get("visual"))
 
 
+def _arena_3d(luta):
+    extra = luta.get("extra") or {}
+    ini = luta["inimigo"]
+    if luta["tipo"] == "duelo":
+        return None
+    regiao, etapa = extra.get("regiao") or ini.get("regiao") or 1, extra.get("etapa") or ini.get("etapa") or 1
+    if regiao != 1:
+        return None
+    chefe = etapa == 5 and ini.get("id") == "otoniel"
+    return {"pasta": "r1", "fundo": "chefe" if etapa == 5 else f"trilha{(etapa - 1 + extra.get('cenario', 0)) % 4 + 1}",
+            "chefe": chefe, "musica": "otoniel.ogg" if chefe else None}
+
+
 def _historia(chave: str, titulo: str, falas: list, depois: str | None = None, marcar: bool = True):
     st.session_state["arena_historia"] = {"chave": chave, "titulo": titulo, "falas": falas, "depois": depois,
                                           "marcar": marcar}
@@ -125,7 +143,7 @@ def _mostrar_historia(base: str) -> bool:
         return False
     nomes = {f["quem"] for f in h["falas"]}
     valor = _tela("historia", h["chave"], chave=h["chave"], titulo=h["titulo"], falas=h["falas"],
-                  retratos=_retratos(nomes))
+                  retratos=_retratos(nomes), fundo=FUNDO_HISTORIA.get(h["chave"]))
     if _novo(valor) and valor.get("tipo") == "historia_fim":
         st.session_state.pop("arena_historia", None)
         if h.get("marcar") and base == BASE_ALUNO:
@@ -143,7 +161,9 @@ def _luta(estado, base: str):
         return False
     ev = st.session_state.get("arena_ev") or {}
     j = luta["jogador"]
-    valor = _tela("luta", "palco", luta=luta, cena=_cena(luta), eventos=ev.get("eventos", []), lote=ev.get("lote"),
+    arena3d = _arena_3d(luta)
+    cena = (("" if arena3d["chefe"] else av.camada_3d(luta["inimigo"])) if arena3d else _cena(luta))
+    valor = _tela("luta", "palco", luta=luta, cena=cena, arena3d=arena3d, eventos=ev.get("eventos", []), lote=ev.get("lote"),
                   recompensas=[{"texto": ("Novo item: " if r["tipo"] == "item" else "Conquista: ") + r["nome"]}
                                for r in ev.get("recompensas", [])],
                   automatico=bool(estado.get("tempo_automatico")), descricoes=_descricoes(estado),

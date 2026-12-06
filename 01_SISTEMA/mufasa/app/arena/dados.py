@@ -280,7 +280,7 @@ REGIOES = [
 
 CHEFES = {
     "otoniel": {"nome": "Otoniel", "titulo": "o Arquiteto da Lógica", "tipo": "corte", "fraqueza": "vento",
-                "resiste": None, "mecanica": "padroes", "vida": 2.6, "ataque": 1.1, "regiao": 1,
+                "resiste": None, "mecanica": "padroes", "vida": 4.2, "ataque": 0.75, "rodadas": 30, "regiao": 1,
                 "aviso": "Lê padrões: repetir a mesma ação na rodada seguinte faz o golpe voltar contra você."},
     "rogerio": {"nome": "Rogério", "titulo": "o Calculista do Eclipse", "tipo": "sol", "fraqueza": "agua",
                 "resiste": "sol", "mecanica": "equacao", "vida": 2.7, "ataque": 1.05, "regiao": 2,
@@ -346,6 +346,7 @@ def area_de(nome_materia: str) -> int | None:
     return None
 
 PONTOS_DEMO = 80
+VIDA_CHEFE_DEMO = 4.0
 KIT_DEMO = {
     1: {"classe": "cacador", "habilidades": ["flecha_vento", "pulo_certeiro", "garras_rapidas"],
         "equipamento": {"arma": "garras_gemeas", "armadura": "cota_escamas", "colar": "colar_presas",

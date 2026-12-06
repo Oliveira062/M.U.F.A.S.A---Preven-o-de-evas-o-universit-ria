@@ -136,7 +136,7 @@ def combatente_inimigo(numero_regiao: int, etapa: int, ciclo: int = 1) -> dict:
         "resist": resist, "traco": base.get("traco"), "mecanica": base.get("mecanica"), "efeitos": [],
         "estados": {}, "recargas": {}, "impeto": 0, "golpes_recebidos": 0, "contador": 0, "fase": 1,
         "intencao": None, "carga": None, "ciclo": ciclo, "uso_tipos": {}, "camadas": 0, "fugiu": False,
-        "furia": False,
+        "furia": False, "max_rodadas": d.CHEFES[base["id"]].get("rodadas") if etapa == 5 else None,
     }
     if comb["mecanica"] == "integridade":
         comb["camadas"] = 4
@@ -162,7 +162,7 @@ def nova_luta(jogador: dict, inimigo: dict, tipo: str, semente: int, ciclo: int 
     if normalizar:
         jogador = dict(jogador)
     estado = {
-        "versao": 1, "tipo": tipo, "semente": semente, "rodada": 1, "max_rodadas": d.RODADAS_MAXIMAS,
+        "versao": 1, "tipo": tipo, "semente": semente, "rodada": 1, "max_rodadas": inimigo.get("max_rodadas") or d.RODADAS_MAXIMAS,
         "ciclo": ciclo, "fim": None, "jogador": jogador, "inimigo": inimigo, "log": [], "revelado": False,
         "extra": extra or {},
     }

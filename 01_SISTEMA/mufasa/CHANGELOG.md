@@ -2,6 +2,18 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.6.1 — 06/12/2026
+
+**Arena da Savana: luta 3D contra Otoniel**
+- A primeira região passa a ter cena 3D desenhada ao vivo: Otoniel e o leão do aluno são modelos 3D animados sobre arenas de ruínas, com luz de foco, sombra e o tratamento de cor souls.
+- Golpes no estilo avançar, bater e voltar, magias com projétil, pausa de impacto, faíscas, recuo e câmera lenta no golpe final. Mais variações de ataque e de espera para os dois lados.
+- Interface da luta refeita: barras finas no canto superior esquerdo, barra do Mestre embaixo, menu menor ao lado do leão, avisos de tempo menores no alto e textos de dano longe dos personagens. O menu de acessibilidade ficou menor e o rodapé das telas da Arena ficou compacto.
+- Novo botão "Gráficos" (Automático, Alta, Média e Leve). No Automático a qualidade se ajusta sozinha para manter a luta fluida. Sem WebGL, a luta usa quadros pré-renderizados.
+- Música própria na luta contra Otoniel, e a luta foi calibrada para durar a música inteira (até 30 rodadas). Na demonstração o Mestre tem 4 vezes mais vida.
+- Retrato de Otoniel na história trocado por uma imagem do modelo 3D, e as histórias da região mostram a arena ao fundo.
+- Corrigido o teste de pendências do chat, que falhava depois das 21h por comparar a data em UTC com a data de Brasília.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.6.1`. Ver `docs/10_ARENA_DA_SAVANA.md`, seção 4.
+
 ## 1.6.0 — 05/12/2026
 
 **Arena da Savana (Jornada do Leão, fase 3)**

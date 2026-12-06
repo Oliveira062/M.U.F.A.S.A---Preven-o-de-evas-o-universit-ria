@@ -103,6 +103,10 @@ Gamificação do portal do aluno: XP por hábito (nunca por nota), níveis, ofen
 
 RPG de turnos offline dentro da Jornada: o XP vira pontos de atributo, a luta acontece numa cena 2D vista de cima com tempo de ataque e defesa, selos e ímpeto, e a trilha leva a cinco Mestres com mecânicas próprias. Inclui lore com o guia Jeff, ciclos (NG+), duelos contra ecos e a demonstração da administração (migração 018). Detalhes em `docs/10_ARENA_DA_SAVANA.md`.
 
+## Etapa 9 — Versão 1.6.1: luta 3D contra Otoniel (06/12/2026)
+
+A primeira região ganhou cena 3D desenhada ao vivo com three.js: modelos animados de Otoniel e do leão do aluno, golpes de avançar, bater e voltar, magias com projétil, luz de foco com sombra e cor souls, música própria e o botão "Gráficos" com qualidade automática para manter a luta fluida. Detalhes em `docs/10_ARENA_DA_SAVANA.md`, seção 4.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |
