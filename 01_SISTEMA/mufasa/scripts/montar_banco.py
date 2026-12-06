@@ -203,6 +203,9 @@ def montar(args) -> None:
         if migrar(url_admin) != 0:
             falhar("migracoes nao aplicadas")
         simular(url_admin)
+        if not args.so_b1:
+            from scripts.semestre_demonstracao import ARQUIVO, aplicar
+            aplicar(url_admin, ARQUIVO, se_preciso=True)
         return
     if not args.sim:
         resp = input(f"Isto APAGA o banco '{banco}' e monta de novo. Continuar? [s/N] ")
@@ -221,6 +224,10 @@ def montar(args) -> None:
         subprocess.run([sys.executable, "-m", "scripts.gerar_contas", "--saida", saida], cwd=RAIZ,
                        env={**os.environ, "DATABASE_URL_ADMIN": url_admin}, check=True)
         print(f"    senhas novas em {saida} (guarde e apague depois)")
+    if not args.so_b1:
+        from scripts.semestre_demonstracao import ARQUIVO, aplicar
+        print("    semestre de demonstração (banco/semestre_demonstracao.zip)")
+        aplicar(url_admin, ARQUIVO, se_preciso=False)
     print(f"\nBanco {banco} pronto. Proximo passo: python -m scripts.iniciar")
 
 
@@ -231,6 +238,7 @@ def main() -> int:
     ap.add_argument("--sim", action="store_true", help="nao pedir confirmacao")
     ap.add_argument("--contas-novas", action="store_true", help="gerar senhas novas (credenciais.csv)")
     ap.add_argument("--se-nao-existir", action="store_true", help="so monta se o banco ainda nao existir (docker)")
+    ap.add_argument("--so-b1", action="store_true", help="nao carrega o semestre de demonstracao")
     try:
         montar(ap.parse_args())
     except ErroMontagem as exc:

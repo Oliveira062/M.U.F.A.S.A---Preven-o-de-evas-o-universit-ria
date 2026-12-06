@@ -115,6 +115,10 @@ O painel ganhou um endereço público fixo pelo ngrok, para apresentar o sistema
 
 O acesso `admin` / `admin` deu lugar à conta `demo.total`, que abre qualquer perfil sem troca de senha nem termo, troca de perfil pelo seletor "Ver o sistema como" e, no perfil Aluno, abre a Arena com o leão no nível máximo e todos os caminhos liberados, sem limite de lutas. Segue recusada em produção (migração 019).
 
+## Etapa 12 — Versão 1.7.0: semestre de demonstração no banco principal (06/12/2026)
+
+O simulador rodou o semestre 2026/2 até 06/12/2026 com a equipe trabalhando pela API. O resultado foi gravado em `banco/semestre_demonstracao.zip` e passou a ser carregado na montagem do banco principal, que agora mostra riscos variados, alertas em todas as situações e evasões, em vez de quase todos os alunos em Crítico ou Alto. Os dados originais do B1 continuam no dump e voltam com `--so-b1`. Detalhes em `docs/07_SIMULACAO.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |
@@ -124,6 +128,7 @@ O acesso `admin` / `admin` deu lugar à conta `demo.total`, que abre qualquer pe
 | API e segurança (B3) | `app/api/`, `app/fabrica.py`, `app/main.py`, `sql/b3_complemento.sql` |
 | Chatbot (F2) | `app/chatbot/`, `app/main_chat.py`, `sql/chatbot.sql` |
 | Painel (F1) | `painel/` |
+| Semestre de demonstração | `scripts/semestre_demonstracao.py`, `banco/semestre_demonstracao.zip` |
 | Operação e evolução | `scripts/`, `sql/migracoes/`, `docker-compose.yml`, `Dockerfile` |
 | Jornada do Leão | `app/jornada/`, `app/api/rotas_jornada.py`, `painel/paginas/jornada.py`, `painel/jornada_visual.py` |
 | Arena da Savana | `app/arena/`, `app/api/rotas_arena.py`, `painel/paginas/arena.py`, `painel/arena_visual.py`, `painel/componentes/arena/` |

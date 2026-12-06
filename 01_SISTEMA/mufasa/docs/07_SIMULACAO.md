@@ -66,3 +66,14 @@ No fim do semestre o simulador grava `credenciais/relatorios/simulacao_AAAAMMDD_
 - lista de problemas encontrados.
 
 A simulação usa comportamentos inventados. Ela serve para testar o sistema e a operação da equipe, não para validar o modelo de risco.
+
+## Semestre de demonstração no banco principal
+
+Desde a versão 1.7.0 o banco principal já abre com um semestre simulado, sem a faixa "Modo simulação": o semestre 2026/2 rodado até 06/12/2026, com 3 pessoas no núcleo de apoio. Em 06/12/2026, entre os 905 alunos ativos, 32% estão em Baixo, 48% em Moderado, 20% em Alto e 3 em Crítico; 95 alunos evadiram no semestre.
+
+- O semestre fica em `banco/semestre_demonstracao.zip` e entra na montagem do banco (`INICIAR_MUFASA` ou `python -m scripts.montar_banco`). Num banco que já existia, ele é carregado uma única vez, na próxima vez em que o sistema for iniciado; a tabela `semestre_demonstracao` registra quando.
+- Vão no arquivo: períodos, turmas, matrículas, notas e frequências, atividades, indicadores, scores, alertas e seus eventos, notificações, auditoria e conversas do assistente. Não vão: senhas, contas, dados socioeconômicos cifrados e registros de apoio, que continuam os da instalação.
+- As contas da equipe simulada viram as contas de demonstração: `sim.coordenacao` → `coordenacao.demo`, `sim.nae1` a `sim.nae3` → `nae.demo`, `nae2.demo` e `nae3.demo`, `sim.direcao` → `gestao.demo`, `sim.docente` → a conta do professor correspondente.
+- Ao iniciar, o serviço de cálculo recalcula os alunos ativos com a data do dia, então os níveis acompanham o calendário real.
+- Só os dados do B1, sem o semestre: `python -m scripts.montar_banco --so-b1` (apaga e monta de novo).
+- Gravar um semestre novo, depois de rodar o simulador: `python -m scripts.semestre_demonstracao gravar --ate AAAA-MM-DD`. O comando compara `mufasa_simulacao` com `mufasa`, grava só as tabelas que mudaram, descarta cálculos feitos depois do fim do período e ajusta os horários para o semestre terminar na data informada.
