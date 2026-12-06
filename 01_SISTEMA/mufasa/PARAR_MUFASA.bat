@@ -12,7 +12,7 @@ if errorlevel 1 (
   timeout /t 10
   exit /b 0
 )
-docker compose stop
+docker compose --profile ngrok stop
 echo.
 echo [ok] MUFASA desligado. Para ligar de novo, de duplo clique em INICIAR_MUFASA.bat.
 timeout /t 10

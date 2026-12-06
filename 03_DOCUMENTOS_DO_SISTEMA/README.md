@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.6.1)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.6.2)
 
 O MUFASA junta:
 
@@ -39,6 +39,8 @@ No login, escolha qualquer perfil e entre com **login `admin` e senha `admin`**:
 
 Com o Docker instalado, dê duplo clique em `INICIAR_MUFASA.bat` para ligar (abre o painel no navegador) e em `PARAR_MUFASA.bat` para desligar. Os dados ficam guardados. No macOS ou Linux use `./iniciar_mufasa.sh` e `./parar_mufasa.sh`. Detalhes em `docs/06_USO_LOCAL_DOCKER.md`, passo 8.
 
+Para abrir o painel de outro lugar, `INICIAR_NGROK.bat` publica o sistema em `https://squid-grandson-unclog.ngrok-free.dev` (ver `docs/11_ACESSO_PELA_INTERNET.md`).
+
 Para a demonstração com dados vivos, `INICIAR_SIMULACAO.bat` roda um semestre letivo acelerado num banco separado e `PARAR_SIMULACAO.bat` volta ao banco principal. Ver `docs/07_SIMULACAO.md`.
 
 ## Verificar
@@ -60,6 +62,7 @@ pytest                             # 257 testes num banco de teste separado
 | [05 — Evolução e diagnóstico](docs/05_EVOLUCAO_E_DIAGNOSTICO.md) | Como achar erros pelo código da tela; logs, migrações e versões |
 | [07 — Simulação](docs/07_SIMULACAO.md) | Semestre acelerado com alunos e equipe simulados, tela Simulação e relatório |
 | [08 — HTTPS](docs/08_HTTPS.md) | Proxy Caddy com certificado, cabeçalhos de segurança e o cookie de sessão |
+| [11 — Acesso pela internet](docs/11_ACESSO_PELA_INTERNET.md) | Endereço público pelo ngrok, `INICIAR_NGROK.bat` e cuidados |
 | [Glossário e FAQ](docs/GLOSSARIO_E_FAQ.md) | Termos do sistema e perguntas frequentes por perfil (também na tela Ajuda) |
 | [Segurança](docs/SEGURANCA.md) e [Equipe](docs/EQUIPE.md) | Resumo público de segurança e integrantes com seus papéis |
 | [Revisão das métricas](docs/REVISAO_METRICAS_SRS.md) | Parâmetros e fórmulas comparados ao SRS v1.1 |

@@ -1,0 +1,54 @@
+x-simulacao: &simulacao
+  environment:
+    MUFASA_BANCO: mufasa_simulacao
+    MUFASA_SIMULACAO: "1"
+  depends_on:
+    montar:
+      condition: service_completed_successfully
+    preparar_simulacao:
+      condition: service_completed_successfully
+
+services:
+  preparar_simulacao:
+    image: mufasa:1.6.1
+    env_file: .env
+    command: ["python", "-m", "scripts.simulador", "preparar", "--se-nao-existir"]
+    user: root
+    environment:
+      MUFASA_BANCO: mufasa_simulacao
+      MUFASA_CREDENCIAIS_SIMULACAO: /app/credenciais/simulacao.csv
+    volumes:
+      - ./credenciais:/app/credenciais
+    depends_on:
+      montar:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api: *simulacao
+  chat: *simulacao
+  calculo: *simulacao
+  painel: *simulacao
+
+  simulador:
+    image: mufasa:1.6.1
+    env_file: .env
+    command: ["python", "-m", "scripts.simulador", "rodar"]
+    user: root
+    environment:
+      MUFASA_BANCO: mufasa_simulacao
+      MUFASA_SIMULACAO: "1"
+      MUFASA_API_URL: http://api:8000
+      MUFASA_CHAT_URL: http://chat:8001
+      MUFASA_CREDENCIAIS_SIMULACAO: /app/credenciais/simulacao.csv
+      MUFASA_RELATORIOS_SIMULACAO: /app/credenciais/relatorios
+      SIMULACAO_VELOCIDADE: ${SIMULACAO_VELOCIDADE:-1440}
+    volumes:
+      - ./credenciais:/app/credenciais
+    depends_on:
+      api:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+      calculo:
+        condition: service_started
+    restart: on-failure

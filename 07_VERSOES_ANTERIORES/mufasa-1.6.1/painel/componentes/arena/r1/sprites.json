@@ -1,0 +1,127 @@
+{
+ "fps": 15,
+ "w": 1120,
+ "h": 630,
+ "sprites": {
+  "oto": {
+   "x": 397.59999999999997,
+   "y": 68.6,
+   "w": 331,
+   "h": 388,
+   "anims": {
+    "alerta": {
+     "n": 38,
+     "cols": 8
+    },
+    "carregar": {
+     "n": 15,
+     "cols": 8
+    },
+    "curar": {
+     "n": 30,
+     "cols": 8
+    },
+    "golpe": {
+     "n": 17,
+     "cols": 8
+    },
+    "golpe2": {
+     "n": 26,
+     "cols": 8
+    },
+    "golpe3": {
+     "n": 20,
+     "cols": 8
+    },
+    "parado": {
+     "n": 30,
+     "cols": 8
+    },
+    "queda": {
+     "n": 29,
+     "cols": 8
+    },
+    "rajada": {
+     "n": 39,
+     "cols": 8
+    },
+    "respira": {
+     "n": 69,
+     "cols": 8
+    },
+    "rugido": {
+     "n": 30,
+     "cols": 8
+    },
+    "solta": {
+     "n": 42,
+     "cols": 8
+    }
+   }
+  },
+  "jog": {
+   "x": 611.8,
+   "y": 334.59999999999997,
+   "w": 281,
+   "h": 295,
+   "anims": {
+    "atacar": {
+     "n": 17,
+     "cols": 8
+    },
+    "atacar2": {
+     "n": 20,
+     "cols": 8
+    },
+    "atacar3": {
+     "n": 25,
+     "cols": 8
+    },
+    "combo": {
+     "n": 33,
+     "cols": 8
+    },
+    "defender": {
+     "n": 21,
+     "cols": 8
+    },
+    "esquiva": {
+     "n": 13,
+     "cols": 8
+    },
+    "fisico": {
+     "n": 33,
+     "cols": 8
+    },
+    "magia": {
+     "n": 30,
+     "cols": 8
+    },
+    "observar": {
+     "n": 31,
+     "cols": 8
+    },
+    "parado": {
+     "n": 30,
+     "cols": 8
+    },
+    "queda": {
+     "n": 29,
+     "cols": 8
+    },
+    "respira": {
+     "n": 69,
+     "cols": 8
+    },
+    "suporte": {
+     "n": 30,
+     "cols": 8
+    },
+    "vitoria": {
+     "n": 30,
+     "cols": 8
+    }
+   }
+  }
+ }
+}

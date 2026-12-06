@@ -43,6 +43,10 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.6.2 (06/12/2026)
+
+- Acesso pela internet: painel publicado num domínio fixo do ngrok com `INICIAR_NGROK.bat`, túnel como serviço do Docker e token fora do repositório.
+
 ## Feito na 1.6.1 (06/12/2026)
 
 - Luta 3D ao vivo contra Otoniel na primeira região (three.js), com golpes de avançar e voltar, magias, luz e sombra, música própria, interface da luta refeita e botão Gráficos com qualidade automática.
