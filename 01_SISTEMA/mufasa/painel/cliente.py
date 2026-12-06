@@ -210,6 +210,16 @@ def encerrar_sessao_local(motivo: str | None = None):
         st.session_state["aviso_login"] = motivo
 
 
+def trocar_perfil(perfil: str):
+    t = chamar("POST", "/api/v1/auth/perfil", json={"perfil": perfil})
+    escuro = st.session_state.get("tema_escuro")
+    for chave in list(st.session_state.keys()):
+        del st.session_state[chave]
+    if escuro is not None:
+        st.session_state["tema_escuro"] = escuro
+    guardar_token(t)
+
+
 def sair():
     try:
         chamar("POST", "/api/v1/auth/sair")

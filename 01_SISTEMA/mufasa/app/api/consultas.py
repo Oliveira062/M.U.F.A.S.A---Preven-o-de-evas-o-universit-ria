@@ -31,7 +31,7 @@ CONTA_DO_PERFIL_PARA_DEMONSTRACAO = text("""
            ativo, falhas_login, bloqueado_ate, demonstracao, totp_ativo, totp_segredo, totp_ultimo_passo,
            codigos_recuperacao
       FROM usuarios
-     WHERE perfil = :perfil AND ativo AND login <> 'admin'
+     WHERE perfil = :perfil AND ativo AND login <> :mestre
      ORDER BY demonstracao DESC, (perfil = 'ALUNO' AND NOT deve_trocar_senha) DESC, id_aluno NULLS LAST, login
      LIMIT 1
 """)

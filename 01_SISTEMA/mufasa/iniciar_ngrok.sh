@@ -15,7 +15,7 @@ if docker compose --env-file .env --env-file ngrok.env --profile ngrok up -d ngr
   for _ in $(seq 20); do
     if curl -sf -o /dev/null -H "ngrok-skip-browser-warning: 1" "https://${NGROK_DOMINIO}/_stcore/health"; then
       echo "[ok] MUFASA na internet: https://${NGROK_DOMINIO}"
-      echo "Atencao: fora do modo producao, o acesso admin / admin funciona para quem tiver o endereco."
+      echo "Atencao: fora do modo producao, a conta demo.total funciona para quem tiver o endereco."
       echo "Para fechar: ./parar_ngrok.sh"
       exit 0
     fi

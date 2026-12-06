@@ -433,9 +433,15 @@ def pagina():
             _como_funciona()
 
 
-def demonstracao():
-    ui.cabecalho("Arena (demonstração)", "Leão no nível máximo com o melhor kit de cada região. Escolha qualquer "
-                 "ponto, em qualquer ciclo, quantas vezes quiser. Desligada em produção.", "Administração")
+def demonstracao_total():
+    demonstracao("Arena da Savana", "Demonstração total: leão no nível máximo, todos os mapas abertos e cada "
+                 "caminho quantas vezes quiser. Nada conta para a Jornada de ninguém.", "Portal do aluno")
+
+
+def demonstracao(titulo="Arena (demonstração)", subtitulo="Leão no nível máximo com o melhor kit de cada região. "
+                 "Escolha qualquer ponto, em qualquer ciclo, quantas vezes quiser. Desligada em produção.",
+                 area="Administração"):
+    ui.cabecalho(titulo, subtitulo, area)
     _css()
     _aviso()
     c1, c2, _ = st.columns([1, 1, 2])

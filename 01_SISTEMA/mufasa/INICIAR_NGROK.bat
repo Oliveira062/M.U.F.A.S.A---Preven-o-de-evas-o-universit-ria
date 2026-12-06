@@ -72,7 +72,7 @@ echo [ok] MUFASA na internet:
 echo      https://%NGROK_DOMINIO%
 echo.
 echo Na primeira visita o ngrok mostra um aviso. Clique em "Visit Site" para seguir.
-echo Atencao: fora do modo producao, o acesso admin / admin funciona para quem tiver o endereco.
+echo Atencao: fora do modo producao, a conta demo.total funciona para quem tiver o endereco.
 echo Para fechar o acesso pela internet, de duplo clique em PARAR_NGROK.bat.
 start "" https://%NGROK_DOMINIO%
 timeout /t 15

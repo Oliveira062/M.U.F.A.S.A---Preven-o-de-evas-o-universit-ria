@@ -126,6 +126,20 @@ def _contador_alertas(perfil: str):
         return None
 
 
+def _seletor_de_perfil(perfil: str):
+    perfis = list(NOME_PERFIL)
+    escolhido = st.selectbox("Ver o sistema como", perfis, index=perfis.index(perfil), key="ver_como",
+                             format_func=lambda p: NOME_PERFIL[p],
+                             help="Demonstração total: troca de perfil sem sair. Recusada em produção.")
+    if escolhido != perfil:
+        try:
+            cliente.trocar_perfil(escolhido)
+        except cliente.ErroAPI as erro:
+            st.error(erro.mensagem)
+            return
+        st.rerun()
+
+
 def menu_lateral(conta: dict, menu: list, atual):
     """menu: lista de (pagina, icone do Figma). atual: pagina em exibicao."""
     perfil = conta["perfil"]
@@ -138,6 +152,8 @@ def menu_lateral(conta: dict, menu: list, atual):
                     f'<div class="mf-perfil">{ui.icone("badge-check", 18, ui.COR["deep"])}'
                     f'<div><small>Perfil ativo</small><b>{html.escape(NOME_PERFIL.get(perfil, perfil))}</b></div></div>'
                     f'<div class="mf-rot-nav">Navegação</div>', unsafe_allow_html=True)
+        if conta.get("demonstracao_total"):
+            _seletor_de_perfil(perfil)
         for pagina, icone in menu:
             chave = "nav_" + pagina.url_path
             n = contador if CONTA_ALERTAS.get(perfil) == pagina.url_path else None

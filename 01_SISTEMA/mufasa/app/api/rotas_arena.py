@@ -190,15 +190,21 @@ def _demo_liberada() -> None:
         raise erro_http(403, "A demonstração da Arena fica desligada em produção.")
 
 
+def _quem_demonstra(usuario: Usuario = Depends(exigir_perfis(ADMIN, ALUNO))) -> Usuario:
+    if usuario.perfil == ALUNO and not usuario.mestre:
+        raise erro_http(403, MSG_ACESSO_NEGADO)
+    return usuario
+
+
 @router_arena_demo.get("")
-def demo_estado(ciclo: int = 1, kit: int = 1, usuario: Usuario = Depends(exigir_perfis(ADMIN)),
+def demo_estado(ciclo: int = 1, kit: int = 1, usuario: Usuario = Depends(_quem_demonstra),
                 conexao: Connection = Depends(obter_conexao)):
     _demo_liberada()
     return servico.estado_demo(conexao, usuario.id_usuario, max(1, min(5, ciclo)), max(1, min(5, kit)))
 
 
 @router_arena_demo.post("/lutas")
-def demo_luta(pedido: PedidoDemo, usuario: Usuario = Depends(exigir_perfis(ADMIN)),
+def demo_luta(pedido: PedidoDemo, usuario: Usuario = Depends(_quem_demonstra),
               conexao: Connection = Depends(obter_conexao)):
     _demo_liberada()
     montagem = pedido.montagem.model_dump() if pedido.montagem else None
@@ -209,7 +215,7 @@ def demo_luta(pedido: PedidoDemo, usuario: Usuario = Depends(exigir_perfis(ADMIN
 
 
 @router_arena_demo.post("/lutas/acao")
-def demo_agir(pedido: PedidoAcao, usuario: Usuario = Depends(exigir_perfis(ADMIN)),
+def demo_agir(pedido: PedidoAcao, usuario: Usuario = Depends(_quem_demonstra),
               conexao: Connection = Depends(obter_conexao)):
     _demo_liberada()
     resposta = _tratar(lambda: servico.agir(conexao, usuario.id_usuario, pedido.acao, _tempo(pedido.tempo_ataque),
@@ -219,7 +225,7 @@ def demo_agir(pedido: PedidoAcao, usuario: Usuario = Depends(exigir_perfis(ADMIN
 
 
 @router_arena_demo.post("/lutas/desistir")
-def demo_desistir(usuario: Usuario = Depends(exigir_perfis(ADMIN)), conexao: Connection = Depends(obter_conexao)):
+def demo_desistir(usuario: Usuario = Depends(_quem_demonstra), conexao: Connection = Depends(obter_conexao)):
     _demo_liberada()
     _tratar(lambda: servico.desistir(conexao, usuario.id_usuario))
     conexao.commit()
