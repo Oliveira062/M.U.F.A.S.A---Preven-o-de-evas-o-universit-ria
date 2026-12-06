@@ -476,6 +476,8 @@ def iniciar_demo(conexao: Connection, id_usuario: int, regiao: int, etapa: int, 
     jog = m.combatente_jogador(mont, d.PONTOS_DEMO, "Leão de demonstração",
                                {"juba": "neve", "acessorio": "coroa", "moldura": "obsidiana", "fundo": "noite"})
     ini = m.combatente_inimigo(regiao, etapa, ciclo)
+    if etapa == 5:
+        ini["vida"] = ini["vida_max"] = round(ini["vida_max"] * d.VIDA_CHEFE_DEMO)
     tipo = "chefe" if etapa == 5 else "trilha"
     est = m.nova_luta(jog, ini, tipo, semente, ciclo,
                       {"regiao": regiao, "etapa": etapa, "cenario": semente % 4, "demonstracao": True,

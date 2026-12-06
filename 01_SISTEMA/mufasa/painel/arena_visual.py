@@ -1,5 +1,9 @@
+import base64
+import functools
 import math
 import random
+import re
+from pathlib import Path
 
 TINTA = "#16110c"
 PAPEL = "#e8dcc4"
@@ -40,6 +44,14 @@ def defs(sufixo: str = "") -> str:
 <stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
 <linearGradient id="nevoa{s}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="0"/>
 <stop offset="100%" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+<filter id="brilho{s}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.2" result="b"/>
+<feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="manto{s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6b5a40"/>
+<stop offset="55%" stop-color="#4a3d2a"/><stop offset="100%" stop-color="#2a2216"/></linearGradient>
+<linearGradient id="pelo{s}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8a6a40"/>
+<stop offset="45%" stop-color="#b08a55"/><stop offset="100%" stop-color="#d2ad72"/></linearGradient>
+<linearGradient id="jubaesc{s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a2a1a"/>
+<stop offset="100%" stop-color="#1c140c"/></linearGradient>
 <filter id="papel{s}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/>
 <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
 </defs>'''
@@ -444,6 +456,8 @@ CHEFE_VISUAL = {
 
 
 def sprite_inimigo(inimigo: dict) -> str:
+    if inimigo.get("forma") == "chefe" and inimigo.get("id") in DESENHO_CHEFE:
+        return DESENHO_CHEFE[inimigo["id"]]()
     if inimigo.get("forma") == "chefe":
         coroa, cores = CHEFE_VISUAL.get(inimigo.get("id"), (None, None))
         return leao_frente(None, 1.25, coroa, cores)
@@ -452,8 +466,22 @@ def sprite_inimigo(inimigo: dict) -> str:
     return criatura(inimigo.get("forma", "canideo"), 1.0, TOM_FORMA.get(inimigo.get("forma"), "#6b5a46"))
 
 
+RETRATO_3D = {"otoniel": Path(__file__).parent / "componentes" / "arena" / "r1" / "retrato_otoniel.webp"}
+
+
+@functools.lru_cache(maxsize=8)
+def _retrato_3d(ident: str) -> str:
+    return base64.b64encode(RETRATO_3D[ident].read_bytes()).decode()
+
+
 def retrato(forma: str, ident: str | None = None, tamanho: int = 64, visual=None) -> str:
-    if forma == "chefe":
+    if forma == "chefe" and ident in RETRATO_3D and RETRATO_3D[ident].exists():
+        return (f'<svg width="{tamanho}" height="{tamanho}" viewBox="0 0 256 256" aria-hidden="true">'
+                f'<image width="256" height="256" href="data:image/webp;base64,{_retrato_3d(ident)}"/></svg>')
+    if forma == "chefe" and ident in DESENHO_CHEFE:
+        g = DESENHO_CHEFE[ident]().replace('scale(1.25)', 'scale(1)')
+        vb = "-110 -235 240 245"
+    elif forma == "chefe":
         coroa, cores = CHEFE_VISUAL.get(ident, (None, None))
         g = leao_frente(None, 1.0, coroa, cores)
         vb = "-90 -205 180 215"
@@ -466,12 +494,14 @@ def retrato(forma: str, ident: str | None = None, tamanho: int = 64, visual=None
     else:
         g = criatura(forma, 1.0, TOM_FORMA.get(forma, "#6b5a46"))
         vb = "-100 -160 200 170"
-    return (f'<svg width="{tamanho}" height="{tamanho}" viewBox="{vb}" aria-hidden="true">{defs("r")}'
-            f'{g.replace("url(#", "url(#").replace("#hach)", "#hachr)").replace("#hachf)", "#hachfr)").replace("#cruz)", "#cruzr)").replace("#sombra)", "#sombrar)")}</svg>')
+    g = re.sub(r"url\(#([a-z]+)\)", r"url(#\1r)", g)
+    return f'<svg width="{tamanho}" height="{tamanho}" viewBox="{vb}" aria-hidden="true">{defs("r")}{g}</svg>'
 
 
 def cena(regiao: int, variante: int, chefe: bool, inimigo: dict, visual_jogador=None, semente: int = 0) -> str:
-    if inimigo.get("forma") == "chefe":
+    if inimigo.get("forma") == "chefe" and inimigo.get("id") in DESENHO_CHEFE:
+        escala, y = .8, 345
+    elif inimigo.get("forma") == "chefe":
         escala, y = .8, 335
     elif inimigo.get("forma") == "leao" or inimigo.get("eco"):
         escala, y = .95, 320
@@ -481,5 +511,198 @@ def cena(regiao: int, variante: int, chefe: bool, inimigo: dict, visual_jogador=
             f'aria-label="Cenário da luta">{defs()}{cenario(regiao, variante, chefe, semente)}'
             f'<g id="mf-inimigo" transform="translate(480,{y})"><g class="mf-corpo">'
             f'<g transform="scale({escala})">{sprite_inimigo(inimigo)}</g></g></g>'
-            f'<g id="mf-jogador" transform="translate(720,478)"><g class="mf-corpo">{leao_costas(visual_jogador, .9)}</g></g>'
+            f'<g id="mf-jogador" transform="translate(720,478)"><g class="mf-corpo">{leao_costas_detalhado(visual_jogador, .95)}</g></g>'
             f'</svg>')
+
+
+def camada_3d(inimigo: dict) -> str:
+    escala = .95 if inimigo.get("forma") == "leao" or inimigo.get("eco") else 1.15
+    return (f'<svg viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice" class="mf-cena" role="img" '
+            f'aria-label="Inimigo na arena">{defs()}'
+            f'<g id="mf-inimigo" transform="translate(467,286)"><g class="mf-corpo">'
+            f'<g transform="scale({escala})">{sprite_inimigo(inimigo)}</g></g></g></svg>')
+
+
+def _mechas(cx, cy, n, r0, comp, extra_baixo, cor, contorno, rng, gira=0.0, largura=0.13, curva=10, classe=""):
+    out = []
+    for k in range(n):
+        a = 2 * math.pi * k / n + gira
+        tam = comp + extra_baixo * max(0.0, math.sin(a)) + rng.uniform(-6, 6)
+        b1 = (cx + r0 * math.cos(a - largura), cy + r0 * .92 * math.sin(a - largura))
+        b2 = (cx + r0 * math.cos(a + largura), cy + r0 * .92 * math.sin(a + largura))
+        ponta = (cx + tam * math.cos(a + .1), cy + tam * .92 * math.sin(a + .1) + 4)
+        meio = ((b1[0] + ponta[0]) / 2 - curva * math.sin(a), (b1[1] + ponta[1]) / 2 + curva * math.cos(a) * .6)
+        meio2 = ((b2[0] + ponta[0]) / 2 + curva * .4 * math.sin(a), (b2[1] + ponta[1]) / 2)
+        out.append(f'<path d="M{b1[0]:.1f},{b1[1]:.1f} Q{meio[0]:.1f},{meio[1]:.1f} {ponta[0]:.1f},{ponta[1]:.1f} '
+                   f'Q{meio2[0]:.1f},{meio2[1]:.1f} {b2[0]:.1f},{b2[1]:.1f} Z" fill="{cor}" stroke="{contorno}" '
+                   f'stroke-width="1.3" stroke-linejoin="round"/>')
+    return f'<g class="{classe}">{"".join(out)}</g>' if classe else "".join(out)
+
+
+def _tufo(px, py, ang, comp, larg, cor, contorno):
+    dx, dy = math.cos(ang), math.sin(ang)
+    nx, ny = -dy, dx
+    tx, ty = px + dx * comp, py + dy * comp
+    a1 = (px + nx * larg / 2, py + ny * larg / 2)
+    a2 = (px - nx * larg / 2, py - ny * larg / 2)
+    c1 = (px + dx * comp * .55 + nx * larg * .62, py + dy * comp * .55 + ny * larg * .62)
+    c2 = (px + dx * comp * .55 - nx * larg * .5, py + dy * comp * .55 - ny * larg * .5)
+    traco = (f'<path d="M{px + nx * larg * .12:.1f},{py + ny * larg * .12:.1f} Q{c1[0] - nx * larg * .3:.1f},{c1[1] - ny * larg * .3:.1f} '
+             f'{tx - dx * 3:.1f},{ty - dy * 3:.1f}" stroke="{contorno}" stroke-width=".8" fill="none" opacity=".55"/>')
+    return (f'<path d="M{a1[0]:.1f},{a1[1]:.1f} Q{c1[0]:.1f},{c1[1]:.1f} {tx:.1f},{ty:.1f} Q{c2[0]:.1f},{c2[1]:.1f} {a2[0]:.1f},{a2[1]:.1f} '
+            f'Q{px - dx * larg * .3:.1f},{py - dy * larg * .3:.1f} {a1[0]:.1f},{a1[1]:.1f} Z" fill="{cor}" stroke="{contorno}" '
+            f'stroke-width="1.2" stroke-linejoin="round"/>' + traco)
+
+
+def juba_massa(cx, cy, rx, ry, cores, rng, queda=0.35, aneis=(1.0, .8, .6, .4), classe="mf-juba", fios=None):
+    t = TINTA
+    out = [f'<ellipse cx="{cx}" cy="{cy + ry * .1:.1f}" rx="{rx * 1.02:.1f}" ry="{ry * 1.02:.1f}" fill="{cores[-1]}" stroke="{t}" stroke-width="2.4"/>']
+    for i, anel in enumerate(aneis):
+        n = int(10 + 16 * anel)
+        for k in range(n):
+            a = 2 * math.pi * (k + (i % 2) * .5) / n + rng.uniform(-.05, .05)
+            px, py = cx + rx * anel * .78 * math.cos(a), cy + ry * anel * .78 * math.sin(a)
+            dirx, diry = math.cos(a), math.sin(a) + queda
+            ang = math.atan2(diry, dirx)
+            comp = (rx * .42 + rng.uniform(-3, 4)) * (0.75 + .35 * anel) * (1 + .35 * max(0.0, math.sin(a)))
+            larg = comp * rng.uniform(.5, .62)
+            cor = cores[min(len(cores) - 1, (i + k) % 3 if i < len(aneis) - 1 else 0)]
+            out.append(_tufo(px, py, ang, comp, larg, cor, t))
+    if fios:
+        for _ in range(9):
+            a = rng.uniform(0, 2 * math.pi)
+            r = rng.uniform(.4, .9)
+            x, y = cx + rx * r * math.cos(a), cy + ry * r * math.sin(a)
+            out.append(f'<path d="M{x:.1f},{y:.1f} q{6 * math.cos(a + .6):.1f},{6 * math.sin(a + .6):.1f} {14 * math.cos(a):.1f},{14 * math.sin(a) + 3:.1f}" '
+                       f'stroke="{fios}" stroke-width="1.3" fill="none" opacity=".8"/>')
+    return f'<g class="{classe}">{"".join(out)}</g>'
+
+
+def _runa_glifo(i, x, y):
+    g = [f'M{x},{y - 5} L{x},{y + 5}',
+         f'M{x - 4},{y + 4} L{x},{y - 4} L{x + 4},{y + 4}',
+         f'M{x - 3.5},{y - 3.5} h7 v7 h-7 Z',
+         f'M{x - 4},{y} h7 M{x + 1},{y - 3} l3,3 l-3,3',
+         f'M{x},{y - 5} l4,5 l-4,5 l-4,-5 Z'][i % 5]
+    return f'<path d="{g}" stroke="#f6dc9a" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
+
+
+def otoniel(escala=1.0) -> str:
+    rng = _r(1701)
+    t = TINTA
+    luz = "#f0c878"
+    pata = "url(#pelo)"
+    escuro = "#6e5232"
+    cauda = (f'<g class="mf-cauda"><path d="M58,-74 Q96,-80 100,-118 Q102,-140 118,-150" stroke="{t}" stroke-width="8" fill="none" '
+             f'stroke-linecap="round"/><path d="M58,-74 Q96,-80 100,-118 Q102,-140 118,-150" stroke="#9c7848" stroke-width="5" '
+             f'fill="none" stroke-linecap="round"/>'
+             + "".join(_tufo(118, -150, math.radians(a), 18, 10, c, t) for a, c in ((-110, "#3a2818"), (-70, "#21170e"), (-30, "#3a2818"), (-150, "#21170e"), (10, "#2a1d12")))
+             + '</g>')
+    traseiras = "".join(
+        f'<path d="M{x - 9},-72 Q{x - 12},-40 {x - 6},-22 L{x - 7},-6 L{x + 8},-6 L{x + 7},-24 Q{x + 12},-46 {x + 10},-72 Z" '
+        f'fill="{escuro}" stroke="{t}" stroke-width="2.2"/>'
+        f'<path d="M{x - 9},-6 q8,-6 17,0" stroke="{t}" stroke-width="1.5" fill="none"/>' for x in (34, 66))
+    corpo = (f'<ellipse cx="22" cy="-80" rx="60" ry="34" fill="{pata}" stroke="{t}" stroke-width="2.6"/>'
+             f'<ellipse cx="40" cy="-74" rx="40" ry="24" fill="url(#hach)" opacity=".5"/>'
+             f'<path d="M-20,-52 Q20,-44 70,-56" stroke="{t}" stroke-width="1.4" fill="none" opacity=".6"/>')
+    glifos = []
+    for (x, y) in ((-14, -98), (12, -102), (38, -98), (60, -88), (2, -76), (30, -74), (52, -66)):
+        glifos.append(f'<rect x="{x - 6}" y="{y - 4}" width="12" height="8" fill="none" stroke="#c9a96a" stroke-width="1"/>')
+    glifos.append('<path d="M-8,-98 h14 M18,-102 h14 M44,-96 l10,6 M8,-80 v-14 M36,-78 v-16 M58,-70 v-12" '
+                  'stroke="#c9a96a" stroke-width=".9" fill="none"/>')
+    glifos.append('<path d="M20,-62 l6,-6 l6,6 l-6,6 Z M-2,-64 a4,4 0 1 0 0.1,0" stroke="#c9a96a" stroke-width="1" fill="none"/>')
+    franja = "".join(f'<path d="M{x},{-52 - (x + 34) * .02:.0f} l4,9 l4,-9" fill="#3a2f20" stroke="{t}" stroke-width="1"/>'
+                     for x in range(-34, 76, 8))
+    manto = (f'<path d="M-46,-112 Q-10,-130 40,-118 Q76,-110 84,-90 L78,-52 Q20,-46 -34,-54 Q-48,-84 -46,-112 Z" '
+             f'fill="url(#manto)" stroke="{t}" stroke-width="2.6"/>'
+             f'<path d="M30,-118 Q76,-110 84,-90 L78,-52 Q50,-49 30,-48 Z" fill="url(#hachf)" opacity=".55"/>'
+             f'<g opacity=".8">{"".join(glifos)}</g>{franja}'
+             f'<path d="M-46,-112 Q-10,-130 40,-118" stroke="#d6b06a" stroke-width="1.2" fill="none" opacity=".7"/>')
+    frente = []
+    for x in (-34, -8):
+        frente.append(f'<path d="M{x - 10},-92 Q{x - 13},-58 {x - 8},-40 Q{x - 10},-22 {x - 7},-8 L{x + 9},-8 '
+                      f'Q{x + 10},-24 {x + 8},-40 Q{x + 13},-60 {x + 10},-92 Z" fill="{pata}" stroke="{t}" stroke-width="2.4"/>'
+                      f'<path d="M{x + 2},-90 Q{x + 6},-60 {x + 3},-12" stroke="url(#hach)" stroke-width="7" fill="none" opacity=".55"/>'
+                      f'<ellipse cx="{x + 1}" cy="-6" rx="12" ry="6" fill="#c8a06a" stroke="{t}" stroke-width="2"/>'
+                      f'<path d="M{x - 6},-4 v4 M{x},-3 v4 M{x + 6},-4 v4" stroke="{t}" stroke-width="1.6"/>'
+                      f'<path d="M{x + 9},-88 Q{x + 12},-60 {x + 8},-40" stroke="{luz}" stroke-width="1.4" fill="none" opacity=".55"/>')
+    peito = (f'<ellipse cx="-20" cy="-98" rx="28" ry="30" fill="#c9a26a" stroke="{t}" stroke-width="2"/>'
+             f'<path d="M-36,-104 q6,10 0,22 M-20,-108 q6,12 0,26 M-4,-104 q6,10 0,22" stroke="{t}" stroke-width="1" fill="none" opacity=".5"/>')
+    hx, hy = -22, -152
+    juba_fundo = juba_massa(hx, hy + 8, 62, 66, ("#4a3420", "#3a2818", "#5a4028", "#21170e"), rng, queda=.5, fios="#9a9180")
+    juba_meio = ""
+    fios = ""
+    barba = "".join(_tufo(hx - 6 + dx, hy + 30, math.radians(90 + dx * 2.2), 26 - abs(dx) * .4, 12, "#5e4a34", t)
+                    for dx in (-14, -7, 0, 7, 14))
+    cabeca = (f'<path d="M{hx - 27},{hy - 22} Q{hx - 26},{hy - 46} {hx},{hy - 48} Q{hx + 26},{hy - 46} {hx + 27},{hy - 22} '
+              f'L{hx + 22},{hy + 8} Q{hx + 12},{hy + 34} {hx - 2},{hy + 38} Q{hx - 18},{hy + 34} {hx - 26},{hy + 8} Z" '
+              f'fill="{pata}" stroke="{t}" stroke-width="2.6"/>'
+              f'<path d="M{hx + 4},{hy - 46} Q{hx + 26},{hy - 46} {hx + 27},{hy - 22} L{hx + 22},{hy + 8} Q{hx + 12},{hy + 32} {hx + 2},{hy + 36} Z" '
+              f'fill="url(#hachf)" opacity=".5"/>'
+              f'<path d="M{hx - 24},{hy - 2} Q{hx - 16},{hy + 6} {hx - 8},{hy + 2} M{hx + 20},{hy - 2} Q{hx + 12},{hy + 6} {hx + 4},{hy + 2}" '
+              f'stroke="{t}" stroke-width="1" fill="none" opacity=".6"/>'
+              f'<path d="M{hx - 16},{hy + 6} Q{hx - 20},{hy + 30} {hx - 2},{hy + 36} Q{hx + 14},{hy + 30} {hx + 10},{hy + 6} Z" fill="#d8bc86" stroke="{t}" stroke-width="1.6"/>'
+              f'<path d="M{hx - 12},{hy + 10} Q{hx - 3},{hy + 6} {hx + 6},{hy + 10} L{hx - 3},{hy + 20} Z" fill="{t}"/>'
+              f'<path d="M{hx - 3},{hy + 20} v6 M{hx - 3},{hy + 26} q-6,4 -12,2 M{hx - 3},{hy + 26} q6,4 12,2" stroke="{t}" stroke-width="1.6" fill="none"/>'
+              f'<path d="M{hx - 12},{hy + 33} Q{hx - 2},{hy + 31} {hx + 8},{hy + 33}" stroke="{t}" stroke-width="1.4" fill="none"/>'
+              + "".join(f'<circle cx="{hx - 3 + dx}" cy="{hy + 22 + dy}" r=".8" fill="{t}"/>'
+                        for dx, dy in ((-9, 0), (-11, 4), (5, 0), (7, 4)))
+              + f'<path d="M{hx - 24},{hy - 14} L{hx - 7},{hy - 7} M{hx + 21},{hy - 15} L{hx + 4},{hy - 7}" stroke="{t}" stroke-width="3.6" stroke-linecap="round"/>'
+              f'<path d="M{hx - 22},{hy - 8} q7,-2 13,2 M{hx + 2},{hy - 6} q7,-4 13,-2" stroke="#3a2a1a" stroke-width="5" opacity=".35" fill="none"/>'
+              f'<g class="mf-olho" filter="url(#brilho)"><path d="M{hx - 21},{hy - 4} q5,-3 9,0 q-5,2.5 -9,0 Z M{hx + 3},{hy - 4} q5,-3 9,0 q-5,2.5 -9,0 Z" fill="#f2b440"/></g>'
+              f'<circle cx="{hx - 16}" cy="{hy - 4}" r="1.2" fill="{t}"/><circle cx="{hx + 8}" cy="{hy - 4}" r="1.2" fill="{t}"/>'
+              f'<path d="M{hx + 11},{hy - 28} L{hx + 18},{hy + 4}" stroke="#e8d6b0" stroke-width="1.6" opacity=".85"/>'
+              f'<path d="M{hx - 12},{hy - 36} q12,-5 24,0 M{hx - 8},{hy - 28} q8,-3 16,0" stroke="{t}" stroke-width="1.1" fill="none" opacity=".55"/>')
+    orelhas = (f'<path d="M{hx - 34},{hy - 30} L{hx - 40},{hy - 54} L{hx - 18},{hy - 42} Z" fill="#8a6a40" stroke="{t}" stroke-width="2.2"/>'
+               f'<path d="M{hx + 24},{hy - 40} L{hx + 34},{hy - 58} L{hx + 38},{hy - 32} Z" fill="#8a6a40" stroke="{t}" stroke-width="2.2"/>')
+    pingente = (f'<circle cx="-46" cy="-106" r="7" fill="#b08d57" stroke="{t}" stroke-width="2"/>'
+                f'<path d="M-49,-106 h6 M-46,-109 v6" stroke="{t}" stroke-width="1.2"/>'
+                f'<path d="M-46,-99 L-50,-84 M-46,-99 L-40,-84 M-52,-86 A8,8 0 0 0 -38,-86" stroke="#d6b06a" stroke-width="1.8" fill="none"/>')
+    pedras = []
+    for i in range(5):
+        a = math.radians(205 + i * 32.5)
+        x, y = hx + 50 * math.cos(a), hy - 28 + 22 * math.sin(a)
+        rot = math.degrees(a) + 90
+        pedras.append(f'<g transform="rotate({rot:.0f} {x:.1f} {y:.1f})"><rect x="{x - 7:.1f}" y="{y - 10:.1f}" width="14" height="20" rx="1.5" '
+                      f'fill="#4a3f33" stroke="{t}" stroke-width="1.8"/><rect x="{x - 7:.1f}" y="{y - 10:.1f}" width="7" height="20" '
+                      f'fill="url(#hachf)" opacity=".5"/><g filter="url(#brilho)">{_runa_glifo(i, round(x, 1), round(y, 1))}</g></g>')
+    coroa = (f'<g class="mf-coroa"><ellipse cx="{hx}" cy="{hy - 42}" rx="62" ry="22" fill="url(#tocha)" opacity=".5"/>'
+             + "".join(pedras) + '</g>')
+    borda = (f'<path d="M80,-96 Q84,-74 78,-54" stroke="{luz}" stroke-width="1.6" fill="none" opacity=".5"/>'
+             f'<path d="M{hx + 44},{hy - 30} Q{hx + 62},{hy} {hx + 46},{hy + 40}" stroke="{luz}" stroke-width="1.8" fill="none" opacity=".45"/>')
+    return (f'<g transform="scale({escala})"><ellipse cx="10" cy="4" rx="96" ry="18" fill="url(#sombra)"/>'
+            f'<g class="mf-resp">{cauda}{traseiras}{corpo}{manto}{"".join(frente)}{peito}{pingente}'
+            f'{juba_fundo}{juba_meio}{fios}{orelhas}{barba}{cabeca}{borda}</g>{coroa}</g>')
+
+
+def leao_costas_detalhado(visual=None, escala=1.0) -> str:
+    rng = _r(77)
+    claro, escuro = _cores_juba(visual)
+    t = TINTA
+    luz = "#f0c878"
+    cauda = (f'<g class="mf-cauda"><path d="M30,-26 Q74,-18 70,-62 Q66,-82 84,-92" stroke="{t}" stroke-width="8" fill="none" stroke-linecap="round"/>'
+             f'<path d="M30,-26 Q74,-18 70,-62 Q66,-82 84,-92" stroke="#b08a55" stroke-width="5" fill="none" stroke-linecap="round"/>'
+             + "".join(_tufo(84, -92, math.radians(a), 16, 9, c, t) for a, c in ((-110, escuro), (-70, claro), (-30, escuro), (-150, claro), (10, escuro)))
+             + '</g>')
+    pernas = "".join(
+        f'<path d="M{x - 13},-40 Q{x - 16},-20 {x - 10},-6 L{x + 10},-6 Q{x + 16},-20 {x + 13},-40 Z" fill="url(#pelo)" stroke="{t}" stroke-width="2.4"/>'
+        f'<path d="M{x - 10},-6 q10,-5 20,0" stroke="{t}" stroke-width="1.4" fill="none"/>'
+        f'<ellipse cx="{x}" cy="-4" rx="13" ry="5" fill="#9c7848" stroke="{t}" stroke-width="1.8"/>' for x in (-30, 30))
+    corpo = (f'<path d="M-46,-40 Q-52,-82 -30,-100 Q0,-112 30,-100 Q52,-82 46,-40 Q0,-24 -46,-40 Z" fill="url(#pelo)" stroke="{t}" stroke-width="2.8"/>'
+             f'<path d="M6,-104 Q50,-86 46,-40 Q26,-32 8,-30 Z" fill="url(#hach)" opacity=".5"/>'
+             f'<path d="M0,-100 Q4,-66 0,-34" stroke="{t}" stroke-width="1.5" fill="none" opacity=".5"/>'
+             f'<path d="M-36,-60 q8,6 16,4 M20,-58 q8,4 16,-2" stroke="{t}" stroke-width="1.2" fill="none" opacity=".45"/>'
+             f'<path d="M44,-80 Q50,-60 44,-42" stroke="{luz}" stroke-width="1.5" fill="none" opacity=".5"/>')
+    hx, hy = 0, -122
+    orelhas = (f'<path d="M-26,{hy - 26} L-34,{hy - 50} L-12,{hy - 36} Z M26,{hy - 26} L34,{hy - 50} L12,{hy - 36} Z" '
+               f'fill="#8a6a40" stroke="{t}" stroke-width="2.2"/>')
+    fundo = juba_massa(hx, hy + 4, 50, 48, (claro, escuro, claro, escuro), rng, queda=2.2, aneis=(1.0, .82, .64, .46, .28, .1))
+    meio = ""
+    topo = ""
+    sombra = (f'<ellipse cx="{hx + 14}" cy="{hy + 6}" rx="30" ry="36" fill="url(#hachf)" opacity=".42"/>'
+              f'<path d="M{hx + 44},{hy - 20} Q{hx + 56},{hy + 6} {hx + 44},{hy + 36}" stroke="{luz}" stroke-width="1.6" fill="none" opacity=".45"/>')
+    return (f'<g transform="scale({escala})"><ellipse cx="0" cy="2" rx="70" ry="15" fill="url(#sombra)"/>'
+            f'<g class="mf-resp">{cauda}{pernas}{corpo}{orelhas}{fundo}{meio}{topo}{sombra}</g></g>')
+
+
+DESENHO_CHEFE = {"otoniel": lambda: otoniel(1.25)}

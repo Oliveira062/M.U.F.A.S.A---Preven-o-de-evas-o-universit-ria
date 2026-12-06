@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app import relogio
 from app.chatbot import config_chat, ia
 from app.chatbot import intencoes as it
 from app.chatbot.redacao import resposta_da_ia_valida
@@ -423,7 +424,7 @@ def test_docente_busca_so_nas_proprias_turmas(cliente):
 
 
 def test_atividades_com_prazo_e_nome_do_aluno(cliente):
-    hoje = datetime.now().date()
+    hoje = relogio.hoje()
     _sql(cliente, "DELETE FROM atividades_aluno WHERE id_aluno = 'ALU0001'")
     _sql(cliente, "INSERT INTO atividades_aluno (id_aluno, id_turma, titulo, tipo, prazo_em, entregue_em) VALUES "
                   "('ALU0001','IA101-A','Lista 3','lista',:a,NULL), ('ALU0001','IA202-A','Relatório','relatorio',:b,NULL),"
