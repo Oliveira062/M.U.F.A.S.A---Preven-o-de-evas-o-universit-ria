@@ -62,11 +62,12 @@ def minha_conta(usuario: Usuario = Depends(obter_usuario_atual), conexao: Connec
     return {
         "id_usuario": linha["id_usuario"], "login": linha["login"], "nome": linha["nome"], "perfil": linha["perfil"],
         "matricula": linha["id_aluno"], "curso": linha["curso"], "id_curso": linha["id_curso"],
-        "deve_trocar_senha": bool(linha["deve_trocar_senha"]),
-        "termo_pendente": linha["termo_versao"] != VERSAO_TERMO, "versao_termo_vigente": VERSAO_TERMO,
+        "deve_trocar_senha": usuario.deve_trocar_senha,
+        "termo_pendente": usuario.termo_pendente, "versao_termo_vigente": VERSAO_TERMO,
         "termo_aceito_em": valor_json(linha["termo_aceito_em"]), "ultimo_login": valor_json(linha["ultimo_login"]),
         "notificacoes_nao_lidas": int(linha["notificacoes_nao_lidas"]),
         "segundo_fator_pendente": usuario.segundo_fator_pendente,
+        "demonstracao_total": usuario.mestre,
     }
 
 
@@ -88,6 +89,8 @@ def aceitar_termo(pedido: PedidoTermo, request: Request, usuario: Usuario = Depe
 @router_conta.post("/conta/senha", status_code=204)
 def trocar_senha(pedido: PedidoSenha, request: Request, usuario: Usuario = Depends(obter_usuario_atual),
                  conexao: Connection = Depends(obter_conexao)):
+    if usuario.mestre:
+        raise erro_http(403, "A conta de demonstração total não troca a senha das contas que ela abre.")
     linha = conexao.execute(sqlp.SENHA_DO_USUARIO, {"id_usuario": usuario.id_usuario}).mappings().first()
     if not conferir_senha(pedido.senha_atual, linha["senha_hash"]):
         auditoria.registrar(request, "TROCA_SENHA", "NEGADO", usuario=usuario)

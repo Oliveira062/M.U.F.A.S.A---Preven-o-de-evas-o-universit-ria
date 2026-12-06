@@ -56,6 +56,7 @@ def paginas_do_perfil(perfil: str):
     turmas = P(coordenacao.turmas, title="Turmas e professores", url_path="turmas")
     jornada_turmas = (P(jornada.equipe, title="Jornada nas turmas", url_path="jornada-turmas"), "zap")
     menu, extras = [], [notificacoes, conta]
+    total = bool((st.session_state.get("conta") or {}).get("demonstracao_total"))
     if perfil == "COORDENACAO":
         menu = [(P(coordenacao.hub, title="Painel do curso", url_path="painel", default=True), "layout-dashboard"),
                 (P(alertas.fila, title="Alertas", url_path="alertas"), "bell-ring"),
@@ -104,7 +105,8 @@ def paginas_do_perfil(perfil: str):
         menu = [(P(aluno.hub, title="Início", url_path="inicio", default=True), "house"),
                 (P(aluno.indicadores, title="Meus indicadores", url_path="indicadores"), "chart-line"),
                 (P(jornada.pagina, title="Jornada do Leão", url_path="jornada"), "zap"),
-                (P(arena.pagina, title="Arena da Savana", url_path="arena"), "swords"),
+                (P(arena.demonstracao_total if total else arena.pagina, title="Arena da Savana",
+                   url_path="arena"), "swords"),
                 (P(aluno.apoio, title="Apoio", url_path="apoio"), "hand-heart"),
                 (assistente, "sparkles"),
                 (P(aluno.privacidade, title="Meu perfil e privacidade", url_path="privacidade"), "shield")]

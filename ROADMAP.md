@@ -43,6 +43,10 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.6.3 (06/12/2026)
+
+- Conta de demonstração total `demo.total` no lugar do `admin` / `admin`: qualquer perfil sem troca de senha nem termo, seletor "Ver o sistema como" e Arena do perfil Aluno com o leão no nível máximo e todos os caminhos liberados.
+
 ## Feito na 1.6.2 (06/12/2026)
 
 - Acesso pela internet: painel publicado num domínio fixo do ngrok com `INICIAR_NGROK.bat`, túnel como serviço do Docker e token fora do repositório.

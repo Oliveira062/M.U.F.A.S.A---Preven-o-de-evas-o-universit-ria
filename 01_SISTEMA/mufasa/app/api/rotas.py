@@ -21,8 +21,8 @@ from app.api.banco import obter_conexao
 from app.arena.servico import dados_da_arena
 from app.jornada.servico import dados_da_jornada
 from app.api.erros import MSG_ACESSO_NEGADO, erro_http
-from app.api.esquemas import (AVISO_METODOLOGICO, AlunoResumo, Consentimento, FiltroAuditoria, FiltroPagina,
-                              FiltrosLista, GrupoAgregado, Matricula, PaginaAlunos, PedidoConsentimento,
+from app.api.esquemas import (AVISO_METODOLOGICO, AlunoResumo, Consentimento, Fechado, FiltroAuditoria, FiltroPagina,
+                              FiltrosLista, GrupoAgregado, Matricula, PaginaAlunos, PedidoConsentimento, Perfil,
                               PedidoLogin, PedidoSolicitacao, RegistroAuditoria, RespostaAgregados, RespostaToken,
                               Solicitacao, SolicitacaoRegistrada, filtro_auditoria, filtro_pagina, filtros_lista)
 from app.api.parametros_db import parametros_vigentes
@@ -56,18 +56,25 @@ def _demonstracao_bloqueada(linha) -> bool:
     return bool(linha and linha["demonstracao"]) and obter_configuracao().em_producao
 
 
-LOGIN_MESTRE = "admin"
+LOGIN_MESTRE = "demo.total"
+
+
+def _conta_do_perfil(conexao: Connection, perfil: str, mestre):
+    if perfil == mestre["perfil"]:
+        return dict(mestre)
+    return conexao.execute(sql.CONTA_DO_PERFIL_PARA_DEMONSTRACAO,
+                           {"perfil": perfil, "mestre": LOGIN_MESTRE}).mappings().first()
 
 
 def _acesso_mestre(conexao: Connection, linha, pedido: PedidoLogin):
     if (linha is None or linha["login"] != LOGIN_MESTRE or not linha["demonstracao"]
-            or pedido.perfil.value == linha["perfil"] or obter_configuracao().em_producao
-            or not conferir_senha(pedido.senha, linha["senha_hash"])):
+            or obter_configuracao().em_producao or not conferir_senha(pedido.senha, linha["senha_hash"])):
         return linha
-    destino = conexao.execute(sql.CONTA_DO_PERFIL_PARA_DEMONSTRACAO, {"perfil": pedido.perfil.value}).mappings().first()
+    destino = _conta_do_perfil(conexao, pedido.perfil.value, linha)
     if destino is None:
         return linha
-    return {**dict(destino), "senha_hash": linha["senha_hash"], "bloqueado_ate": linha["bloqueado_ate"], "mestre": True}
+    return {**dict(destino), "senha_hash": linha["senha_hash"], "bloqueado_ate": linha["bloqueado_ate"],
+            "ativo": linha["ativo"], "mestre": True}
 
 
 MSG_PEDE_CODIGO = "Digite o código de 6 dígitos do aplicativo autenticador (ou um código de recuperação)."
@@ -149,11 +156,34 @@ def entrar(pedido: PedidoLogin, request: Request, conexao: Connection = Depends(
     token, segundos = emitir_token(linha["id_usuario"], linha["perfil"], bool(linha.get("mestre")))
     auditoria.registrar(request, "LOGIN", "PERMITIDO", usuario=_UsuarioAuditoria(linha))
     estado = conexao.execute(sql.USUARIO_POR_ID, {"id_usuario": linha["id_usuario"]}).mappings().first()
+    mestre = bool(linha.get("mestre"))
     return RespostaToken(access_token=token, expira_em_segundos=segundos, perfil=linha["perfil"],
-                         deve_trocar_senha=bool(estado["deve_trocar_senha"]),
-                         termo_pendente=estado["termo_versao"] != VERSAO_TERMO,
+                         deve_trocar_senha=bool(estado["deve_trocar_senha"]) and not mestre,
+                         termo_pendente=estado["termo_versao"] != VERSAO_TERMO and not mestre,
                          segundo_fator_pendente=segundo_fator_obrigatorio(estado["perfil"], estado["demonstracao"])
                          and not estado["totp_ativo"] and not linha.get("mestre"))
+
+
+class PedidoPerfil(Fechado):
+    perfil: Perfil
+
+
+@router.post("/auth/perfil", response_model=RespostaToken, tags=["autenticacao"])
+def trocar_perfil(pedido: PedidoPerfil, request: Request, usuario: Usuario = Depends(obter_usuario_atual),
+                  carga: dict = Depends(obter_carga_token), conexao: Connection = Depends(obter_conexao)):
+    mestre = conexao.execute(sql.USUARIO_POR_LOGIN, {"login": LOGIN_MESTRE}).mappings().first()
+    if not usuario.mestre or mestre is None or not mestre["ativo"] or not mestre["demonstracao"]:
+        auditoria.registrar(request, "TROCAR_PERFIL", "NEGADO", usuario=usuario)
+        raise erro_http(403, "Só a conta de demonstração total troca de perfil sem sair.")
+    destino = _conta_do_perfil(conexao, pedido.perfil.value, mestre)
+    if destino is None:
+        raise erro_http(404, "Não há conta de demonstração para esse perfil.")
+    conexao.execute(sql.REVOGAR_TOKEN, {"jti": carga["jti"],
+                                        "expira_em": datetime.fromtimestamp(carga["exp"], tz=timezone.utc)})
+    conexao.commit()
+    token, segundos = emitir_token(destino["id_usuario"], destino["perfil"], True)
+    auditoria.registrar(request, "TROCAR_PERFIL", "PERMITIDO", usuario=usuario)
+    return RespostaToken(access_token=token, expira_em_segundos=segundos, perfil=destino["perfil"])
 
 
 @router.post("/auth/sair", status_code=204, tags=["autenticacao"])

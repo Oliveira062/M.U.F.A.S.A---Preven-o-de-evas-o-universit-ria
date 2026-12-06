@@ -111,6 +111,10 @@ A primeira região ganhou cena 3D desenhada ao vivo com three.js: modelos animad
 
 O painel ganhou um endereço público fixo pelo ngrok, para apresentar o sistema a quem está em outro lugar sem contratar servidor. O túnel é mais um serviço do Docker, ligado por `INICIAR_NGROK.bat`, e o token fica num arquivo que nunca vai para o GitHub. Detalhes em `docs/11_ACESSO_PELA_INTERNET.md`.
 
+## Etapa 11 — Versão 1.6.3: conta de demonstração total (06/12/2026)
+
+O acesso `admin` / `admin` deu lugar à conta `demo.total`, que abre qualquer perfil sem troca de senha nem termo, troca de perfil pelo seletor "Ver o sistema como" e, no perfil Aluno, abre a Arena com o leão no nível máximo e todos os caminhos liberados, sem limite de lutas. Segue recusada em produção (migração 019).
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |

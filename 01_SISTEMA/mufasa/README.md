@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.6.2)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.6.3)
 
 O MUFASA junta:
 
@@ -33,7 +33,7 @@ docker compose up -d --build
 
 ## Acesso rápido para demonstração
 
-No login, escolha qualquer perfil e entre com **login `admin` e senha `admin`**: o sistema abre aquele perfil usando a conta de demonstração dele. Esse acesso é recusado quando `AMBIENTE=producao`.
+No login, escolha qualquer perfil e entre com **login `demo.total` e senha `Savana@2026`**. A conta abre aquele perfil com a conta de demonstração dele, não pede troca de senha nem termo, e o seletor "Ver o sistema como" no menu lateral troca de perfil sem sair. No perfil Aluno, a Arena da Savana abre com o leão no nível máximo, todos os mapas liberados e cada caminho quantas vezes quiser, sem contar para a Jornada de ninguém. O antigo `admin` / `admin` deixou de existir. Esse acesso é recusado quando `AMBIENTE=producao`.
 
 ## Ligar e desligar no dia a dia
 

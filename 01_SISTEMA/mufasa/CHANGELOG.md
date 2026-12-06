@@ -2,6 +2,16 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.6.3 — 06/12/2026
+
+**Conta de demonstração total**
+- O acesso `admin` / `admin` deixou de existir. No lugar entra a conta `demo.total`, senha `Savana@2026`, que abre qualquer perfil com a conta de demonstração dele.
+- A conta não pede troca de senha nem aceite do termo em nenhum perfil, inclusive no perfil Aluno, que antes travava na troca da senha provisória da aluna emprestada. Ela também não troca a senha das contas que abre.
+- Novo seletor "Ver o sistema como" no menu lateral: troca de perfil sem sair do sistema (`POST /api/v1/auth/perfil`, só para essa conta).
+- No perfil Aluno, a Arena da Savana abre em demonstração: leão no nível máximo, todos os mapas e regiões liberados, qualquer ciclo e cada caminho quantas vezes quiser. Nenhuma luta conta para a Jornada ou para a Arena de um aluno.
+- Tudo isso continua recusado com `AMBIENTE=producao`. Migração `019_demonstracao_total.sql`.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.6.3`.
+
 ## 1.6.2 — 06/12/2026
 
 **Acesso pela internet com o ngrok**

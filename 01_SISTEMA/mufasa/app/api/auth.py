@@ -57,6 +57,7 @@ class Usuario:
     deve_trocar_senha: bool = False
     termo_pendente: bool = False
     segundo_fator_pendente: bool = False
+    mestre: bool = False
 
 
 def gerar_hash_senha(senha: str) -> str:
@@ -143,13 +144,15 @@ def obter_usuario_atual(
     if linha is None or not linha["ativo"]:
         raise erro_http(401, "Usuário inativo ou inexistente.", _NAO_AUTENTICADO)
 
+    mestre = bool(carga.get("mestre")) and not obter_configuracao().em_producao
     usuario = Usuario(
         id_usuario=linha["id_usuario"], login=linha["login"], perfil=linha["perfil"],
         id_aluno=linha["id_aluno"], id_professor=linha["id_professor"], id_curso=linha["id_curso"],
-        nome=linha["nome"], deve_trocar_senha=bool(linha["deve_trocar_senha"]),
-        termo_pendente=linha["termo_versao"] != VERSAO_TERMO,
+        nome=linha["nome"], deve_trocar_senha=bool(linha["deve_trocar_senha"]) and not mestre,
+        termo_pendente=linha["termo_versao"] != VERSAO_TERMO and not mestre,
         segundo_fator_pendente=segundo_fator_obrigatorio(linha["perfil"], linha["demonstracao"])
-        and not linha["totp_ativo"] and not (carga.get("mestre") and not obter_configuracao().em_producao),
+        and not linha["totp_ativo"] and not mestre,
+        mestre=mestre,
     )
 
     # 120 requisicoes por minuto por usuario (SRS Anexo D.1).

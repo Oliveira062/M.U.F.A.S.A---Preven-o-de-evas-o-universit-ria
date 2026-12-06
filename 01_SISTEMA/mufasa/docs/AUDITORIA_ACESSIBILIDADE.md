@@ -121,7 +121,7 @@ Aplicar em cada tela antes de considerar a tarefa pronta:
 
 O ambiente de construção não tem Windows, Android nem saída de áudio, então o teste com leitor de tela real **não foi feito**. O protocolo abaixo está pronto para alguém da equipe rodar antes da apresentação e anotar o resultado na tabela.
 
-Preparação: NVDA 2024 ou mais novo no Windows com Chrome ou Firefox; TalkBack num Android com Chrome. Usar o login `admin` / `admin` e escolher o perfil.
+Preparação: NVDA 2024 ou mais novo no Windows com Chrome ou Firefox; TalkBack num Android com Chrome. Usar o login `demo.total` com a senha `Savana@2026` e escolher o perfil.
 
 | # | Tarefa | Leitor | O que precisa acontecer | Resultado |
 |---|---|---|---|---|

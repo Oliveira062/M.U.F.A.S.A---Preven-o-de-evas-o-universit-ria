@@ -31,7 +31,7 @@ ngrok http 8501 --url https://squid-grandson-unclog.ngrok-free.dev
 
 ## 4 Cuidados
 
-- **Demonstração aberta.** Com `AMBIENTE=desenvolvimento`, o acesso `admin` / `admin` e as contas `*.demo` funcionam para qualquer pessoa que tiver o endereço. Os dados são fictícios, então isso serve para apresentar. Com dados reais, use `AMBIENTE=producao`, que desliga as contas de demonstração, e o proxy HTTPS próprio da instituição (`docs/08_HTTPS.md`).
+- **Demonstração aberta.** Com `AMBIENTE=desenvolvimento`, a conta `demo.total` (senha `Savana@2026`) e as contas `*.demo` funcionam para qualquer pessoa que tiver o endereço. Os dados são fictícios, então isso serve para apresentar. Com dados reais, use `AMBIENTE=producao`, que desliga as contas de demonstração, e o proxy HTTPS próprio da instituição (`docs/08_HTTPS.md`).
 - **Token.** Quem tiver o token consegue abrir túneis na conta do grupo. Não envie o `ngrok.env` por mensagem nem coloque no GitHub. Se vazar, gere outro no painel do ngrok e troque no arquivo.
 - **Computador ligado.** O endereço só funciona enquanto o computador estiver ligado, com o MUFASA e o túnel no ar.
 - **Plano gratuito.** Um domínio fixo, uma conexão por vez e limite mensal de tráfego. Para uma apresentação sobra.
