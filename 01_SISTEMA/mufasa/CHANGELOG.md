@@ -2,6 +2,16 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.7.0 — 06/12/2026
+
+**Semestre de demonstração no banco principal**
+- O banco principal deixa de mostrar só a carga do B1, em que quase todos os alunos apareciam em Crítico ou Alto. Ele passa a abrir com o semestre 2026/2 rodado pelo simulador até 06/12/2026: notas e frequências que mudam ao longo das semanas, scores recalculados, alertas abertos, atribuídos, atendidos e encerrados, evasões e conversas com o assistente.
+- Situação em 06/12/2026, entre os 905 alunos ativos: 32% Baixo, 48% Moderado, 20% Alto e 3 em Crítico. 95 alunos evadiram ao longo do semestre. No histórico de 2026/1, 84% das disciplinas foram aprovadas.
+- O semestre fica em `banco/semestre_demonstracao.zip` e é carregado em segundos pelo `INICIAR_MUFASA`, tanto na primeira montagem quanto num banco que já existia (uma única vez, marcado na tabela `semestre_demonstracao`).
+- Não vão no arquivo: senhas, contas, dados socioeconômicos cifrados e registros de apoio. As contas da simulação viram as contas de demonstração (`coordenacao.demo`, `nae.demo`, `nae2.demo`, `nae3.demo`, `gestao.demo` e o professor correspondente), por login, então funciona com as chaves e senhas de cada instalação.
+- Para montar só com os dados do B1: `python -m scripts.montar_banco --so-b1`. Para gravar um semestre novo depois de rodar o simulador: `python -m scripts.semestre_demonstracao gravar --ate AAAA-MM-DD`.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.7.0`.
+
 ## 1.6.3 — 06/12/2026
 
 **Conta de demonstração total**

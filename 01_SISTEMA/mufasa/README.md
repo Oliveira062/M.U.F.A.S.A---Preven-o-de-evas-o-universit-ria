@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.6.3)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.7.0)
 
 O MUFASA junta:
 
@@ -18,7 +18,7 @@ Antes, instale Python 3.13 e PostgreSQL 16.
 python -m venv venv && venv\Scripts\activate        # Linux/macOS: source venv/bin/activate
 pip install -r requirements.lock
 python -m scripts.configurar                         # cria o .env com senhas novas
-python -m scripts.montar_banco                       # monta o banco com os 1.000 alunos e as contas
+python -m scripts.montar_banco                       # monta o banco com os 1.000 alunos, as contas e o semestre de demonstração
 python -m scripts.iniciar                            # sobe API, chat, cálculo e painel
 ```
 
@@ -85,7 +85,7 @@ app/
 painel/             interface Streamlit (porta 8501), hub por perfil
 scripts/            configurar, montar_banco, iniciar, diagnostico, migrar, contas
 sql/                correções do B1, complemento do B3, painel, chatbot, migracoes/
-banco/              dump do B1 limpo, contas iniciais e credenciais iniciais
+banco/              dump do B1 limpo, semestre de demonstração, contas iniciais e credenciais iniciais
 testes/             201 testes (pytest) num PostgreSQL de teste
 docs/               documentação
 ```
@@ -97,6 +97,7 @@ A lista completa de rotas da API fica em http://127.0.0.1:8000/docs, com o siste
 - **Rota do score:** `/score`, como no SRS. O guia usava `/risco`.
 - **Login do aluno:** matrícula e senha, com bcrypt de custo 12 e troca de senha no primeiro acesso. Trocar depois por código no e-mail ou login único não muda as rotas.
 - **Matrícula:** aceita 7 dígitos (SRS) ou o formato `ALU0000` do banco simulado do B1.
+- **Semestre de demonstração:** o banco principal já abre com o semestre 2026/2 rodado pelo simulador até 06/12/2026 (notas, frequências, scores, alertas, atendimentos e evasões), guardado em `banco/semestre_demonstracao.zip`. Para ficar só com os dados originais do B1: `python -m scripts.montar_banco --so-b1`. Ver `docs/07_SIMULACAO.md`.
 - **Notas:** escala de 0 a 10 em todo o sistema. As notas originais de 0 a 100 do B1 ficam em `b1_notas_originais`.
 - **Sem dado, sem número:** quando a base não tem o dado (AVA, faltas restantes, eficácia), a tela mostra "sem dado".
 - **Chatbot:** a pergunta é classificada por regras, e a IA nunca escolhe a consulta nem o escopo (RN06). A Groq, opcional, só recebe um rascunho com marcadores, sem nome, matrícula, nota ou frequência. Resposta com número inventado é descartada.

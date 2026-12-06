@@ -43,6 +43,10 @@
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
 
+## Feito na 1.7.0 (06/12/2026)
+
+- Banco principal com o semestre 2026/2 rodado pelo simulador até 06/12/2026 (`banco/semestre_demonstracao.zip`): 32% Baixo, 48% Moderado, 20% Alto e 3 em Crítico entre os ativos, 95 evasões, alertas em todas as situações. Dados do B1 puros com `--so-b1`.
+
 ## Feito na 1.6.3 (06/12/2026)
 
 - Conta de demonstração total `demo.total` no lugar do `admin` / `admin`: qualquer perfil sem troca de senha nem termo, seletor "Ver o sistema como" e Arena do perfil Aluno com o leão no nível máximo e todos os caminhos liberados.

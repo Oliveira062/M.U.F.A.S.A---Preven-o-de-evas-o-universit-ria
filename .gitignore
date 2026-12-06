@@ -13,3 +13,4 @@ venv/
 .venv/
 *.jks
 *.keystore
+!01_SISTEMA/mufasa/banco/semestre_demonstracao.zip

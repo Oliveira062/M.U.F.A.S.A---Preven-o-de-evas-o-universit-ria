@@ -33,14 +33,14 @@ goto :espera_docker
 :docker_ok
 echo [ok] Docker no ar.
 
-docker build -q -t mufasa:1.6.3 . >nul
+docker build -q -t mufasa:1.7.0 . >nul
 if errorlevel 1 (
-  docker build -t mufasa:1.6.3 .
+  docker build -t mufasa:1.7.0 .
   goto :fim_erro
 )
-if not exist ".env" docker run --rm -u root -v "%cd%:/app" mufasa:1.6.3 python -m scripts.configurar --docker
+if not exist ".env" docker run --rm -u root -v "%cd%:/app" mufasa:1.7.0 python -m scripts.configurar --docker
 if errorlevel 1 goto :fim_erro
-if exist "groq.env" docker run --rm -u root -v "%cd%:/app" mufasa:1.6.3 python -m scripts.configurar --chaves
+if exist "groq.env" docker run --rm -u root -v "%cd%:/app" mufasa:1.7.0 python -m scripts.configurar --chaves
 
 echo Preparando a simulacao (na primeira vez copia o banco e cria os alunos simulados)...
 docker compose -f docker-compose.yml -f docker-compose.simulacao.yml up -d
