@@ -2,7 +2,7 @@
 
 Módulo da API do MUFASA. Pastas deste módulo no repositório `mufasa-backend`: **`app/api/`** e **`app/main.py`**. Ninguém de fora do B3 altera essas pastas sem pull request revisado pelo B3.
 
-> Responsabilidade no guia de construção: B3. No plano de construção v1.1, a camada de API corresponde às tarefas T10, T11, T13 e T20 (Dérik Sousa Silva).
+> Responsabilidade no guia de construção: B3. No plano de construção v1.1, a camada de API corresponde às tarefas T10, T11, T13 e T20 (Derick Sousa Silva).
 
 ---
 

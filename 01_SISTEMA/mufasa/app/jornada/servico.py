@@ -1,9 +1,10 @@
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app import relogio
 from app.jornada import regras as r
 from app.jornada import turmas as tm
 
@@ -69,7 +70,7 @@ SALVAR_OCULTA = text("UPDATE jornada_aluno SET oculta = :oculta WHERE id_aluno =
 
 
 def _agora() -> datetime:
-    return datetime.now(timezone.utc)
+    return relogio.agora()
 
 
 def _dados(conexao: Connection, id_aluno: str) -> dict:

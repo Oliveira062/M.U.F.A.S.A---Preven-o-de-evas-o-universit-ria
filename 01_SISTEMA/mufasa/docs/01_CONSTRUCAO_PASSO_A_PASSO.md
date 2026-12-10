@@ -119,6 +119,10 @@ O acesso `admin` / `admin` deu lugar à conta `demo.total`, que abre qualquer pe
 
 O simulador rodou o semestre 2026/2 até 06/12/2026 com a equipe trabalhando pela API. O resultado foi gravado em `banco/semestre_demonstracao.zip` e passou a ser carregado na montagem do banco principal, que agora mostra riscos variados, alertas em todas as situações e evasões, em vez de quase todos os alunos em Crítico ou Alto. Os dados originais do B1 continuam no dump e voltam com `--so-b1`. Detalhes em `docs/07_SIMULACAO.md`.
 
+## Etapa 13 — Versão 1.8.0: semestre em operação de campo (09/12/2026)
+
+O semestre 2026/2 foi refeito do primeiro dia de aula até 09/12/2026, passo a passo, com 10 pessoas no núcleo, atendimentos que resolvem o problema do aluno, segunda chamada, alunos usando o portal com segundo fator e a Jornada rodando todo dia. Auditoria, assistente e Jornada passaram a usar o relógio do sistema. Em 09/12, 1,4% dos alunos ativos estão em Alto e nenhum em Crítico; houve 18 evasões. Detalhes em `docs/07_SIMULACAO.md`.
+
 ## Como as etapas se ligam no código
 
 | Etapa | Pastas e arquivos principais |

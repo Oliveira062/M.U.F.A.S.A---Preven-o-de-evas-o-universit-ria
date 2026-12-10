@@ -1,9 +1,10 @@
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from app import relogio
 from app.jornada import regras as r
 from app.jornada import servico
 
@@ -74,7 +75,7 @@ def rodar(engine: Engine, hoje: date, frequencia_minima: float, minimo_grupo: in
     for id_aluno in alunos:
         try:
             with engine.begin() as conexao:
-                agora = datetime.now(timezone.utc)
+                agora = relogio.agora()
                 sinc = servico.sincronizar(conexao, id_aluno, hoje, frequencia_minima, minimo_grupo)
                 lembretes += avisos_do_aluno(conexao, id_aluno, sinc, hoje, agora)
             feitos += 1
@@ -82,6 +83,6 @@ def rodar(engine: Engine, hoje: date, frequencia_minima: float, minimo_grupo: in
             log.exception("jornada: falha ao atualizar o aluno %s", id_aluno)
     with engine.begin() as conexao:
         conexao.execute(CONCLUIR, {"dia": hoje, "alunos": feitos, "lembretes": lembretes,
-                                   "agora": datetime.now(timezone.utc)})
+                                   "agora": relogio.agora()})
     log.info("jornada: %s aluno(s) atualizados, %s aviso(s)", feitos, lembretes)
     return {"alunos": feitos, "lembretes": lembretes}

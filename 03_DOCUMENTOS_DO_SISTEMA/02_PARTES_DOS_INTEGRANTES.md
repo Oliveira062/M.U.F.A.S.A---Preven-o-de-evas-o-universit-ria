@@ -12,8 +12,8 @@ Este documento junta duas fontes: o que o Plano de Construção v1.1 atribui a c
 | João Victor Lúcio Luna de Oliveira | Scrum Master | Grupo 1 — ritmo das sprints e impedimentos | T01, T02, T19, T23, T27 |
 | Gabriel Farinha de Bastos | Developer | Grupo 1 — banco de dados | T04, T07, T15 |
 | Davi dos Santos Xavier Gomes | Developer | Grupo 1 — análise de dados e score de risco | T08, T09, T16, T26 |
-| Dérik Sousa Silva | Developer | Grupo 1 — API e back-end | T10, T11, T13, T20 |
-| Eduardo Borges Souza Rodovalho | Developer | Grupo 2 — painel e front-end | T05, T12, T14 |
+| Derick Sousa Silva | Developer | Grupo 1 — API e back-end | T10, T11, T13, T20 |
+| Eduardo Borges Sousa Rodovalho | Developer | Grupo 2 — painel e front-end | T05, T12, T14 |
 | Samuel Sampaio Oliveira Lima | Developer | Grupo 2 — chatbot e integração | T06, T17, T21 |
 
 ## 2. O que chegou para a integração
@@ -22,7 +22,7 @@ Este documento junta duas fontes: o que o Plano de Construção v1.1 atribui a c
 |---|---|---|---|
 | "Parte Samuel BackEnd B1" | Dump PostgreSQL com 1.000 alunos | **Samuel** (confirmado) | Gabriel (T04, T07) |
 | "B2 Susy" | Módulo de cálculo e score v2.2, 41 testes | **Susyanne** (confirmado) | Davi (T08, T09) |
-| B3 — João | API, login, perfis, auditoria, LGPD | **João Victor** (confirmado) | Dérik (T10, T11, T13, T20) e João (T19) |
+| B3 — João | API, login, perfis, auditoria, LGPD | **João Victor** (confirmado) | Derick (T10, T11, T13, T20) e João (T19) |
 | "Parte Eduardo" | Chatbot em FastAPI com Groq | Eduardo (pelo nome da entrega) | Samuel (T17, T21) |
 | F1 — repositório daviXvier/MUFASA e Figma | Painel em Streamlit e protótipo com 82 telas | repositório de Davi (daviXvier) | Eduardo (T05, T12, T14) |
 

@@ -11,10 +11,10 @@ Retencao do IP: 6 meses (Marco Civil da Internet, art. 15).
 """
 
 import logging
-from datetime import datetime, timezone
 
 from fastapi import Request
 
+from app import relogio
 from app.api import banco
 from app.api.consultas import REGISTRAR_AUDITORIA
 from app.api.seguranca import ip_do_cliente
@@ -25,7 +25,7 @@ log = logging.getLogger("mufasa.auditoria")
 def registrar(request: Request, operacao: str, resultado: str, *, usuario=None,
               id_aluno_alvo: str | None = None) -> None:
     valores = {
-        "momento": datetime.now(timezone.utc),
+        "momento": relogio.agora(),
         "id_requisicao": getattr(request.state, "id_requisicao", None),
         "id_usuario": getattr(usuario, "id_usuario", None),
         "perfil": getattr(usuario, "perfil", None),

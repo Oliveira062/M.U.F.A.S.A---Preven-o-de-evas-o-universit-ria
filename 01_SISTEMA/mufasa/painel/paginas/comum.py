@@ -36,7 +36,7 @@ def grafico_historico(serie: list[dict], cortes=(25, 50, 75)):
         st.caption("Sem histórico de cálculo.")
         return
     df = pd.DataFrame(serie)
-    df["quando"] = pd.to_datetime(df["calculado_em"])
+    df["quando"] = pd.to_datetime(df["calculado_em"], format="ISO8601")
     fig = go.Figure()
     for corte, nome in zip(cortes, ("Baixo | Moderado", "Moderado | Alto", "Alto | Crítico")):
         fig.add_hline(y=corte, line_width=1, line_dash="dot", line_color=ui.COR["text3"],

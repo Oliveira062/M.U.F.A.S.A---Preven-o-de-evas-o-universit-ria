@@ -18,6 +18,7 @@ ARQUIVO = RAIZ / "banco" / "semestre_demonstracao.zip"
 VERSAO = 1
 FORA = {"socioeconomico_cifrado", "apoio_aluno", "usuarios", "esquema_migracoes", "semestre_demonstracao",
         "tokens_revogados", "logs_tecnicos", "servicos_status"}
+AGENDADAS = {"inicio", "proxima_data"}
 CONTAS_SIMULADAS = {"sim.coordenacao": "coordenacao.demo", "sim.direcao": "gestao.demo"}
 
 
@@ -98,7 +99,7 @@ def comprimir(c, ate: date, escolhidas: list[str]) -> None:
     inicio = min(inicio or limite, limite - timedelta(days=7))
     colunas = colunas_de_tempo(c, "timestamp with time zone", escolhidas)
     fim = max((c.execute(sql.SQL("SELECT max({}) FROM {}").format(sql.Identifier(col), sql.Identifier(t))
-                         ).fetchone()[0] for t, col in colunas if not col.startswith("prazo")),
+                         ).fetchone()[0] for t, col in colunas if not col.startswith("prazo") and col not in AGENDADAS),
               key=lambda v: v or limite, default=None)
     if fim is None or fim <= limite:
         return

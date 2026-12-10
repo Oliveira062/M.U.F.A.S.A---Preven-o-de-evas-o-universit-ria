@@ -1,4 +1,4 @@
-# MUFASA — sistema de alerta precoce de evasão (versão 1.7.0)
+# MUFASA — sistema de alerta precoce de evasão (versão 1.8.0)
 
 O MUFASA junta:
 
@@ -97,7 +97,7 @@ A lista completa de rotas da API fica em http://127.0.0.1:8000/docs, com o siste
 - **Rota do score:** `/score`, como no SRS. O guia usava `/risco`.
 - **Login do aluno:** matrícula e senha, com bcrypt de custo 12 e troca de senha no primeiro acesso. Trocar depois por código no e-mail ou login único não muda as rotas.
 - **Matrícula:** aceita 7 dígitos (SRS) ou o formato `ALU0000` do banco simulado do B1.
-- **Semestre de demonstração:** o banco principal já abre com o semestre 2026/2 rodado pelo simulador até 06/12/2026 (notas, frequências, scores, alertas, atendimentos e evasões), guardado em `banco/semestre_demonstracao.zip`. Para ficar só com os dados originais do B1: `python -m scripts.montar_banco --so-b1`. Ver `docs/07_SIMULACAO.md`.
+- **Semestre de demonstração:** o banco principal já abre com o semestre 2026/2 em operação de campo até 09/12/2026 (notas, frequências, scores, alertas, atendimentos, uso do portal, Jornada, auditoria e evasões), guardado em `banco/semestre_demonstracao.zip`. Para ficar só com os dados originais do B1: `python -m scripts.montar_banco --so-b1`. Ver `docs/07_SIMULACAO.md`.
 - **Notas:** escala de 0 a 10 em todo o sistema. As notas originais de 0 a 100 do B1 ficam em `b1_notas_originais`.
 - **Sem dado, sem número:** quando a base não tem o dado (AVA, faltas restantes, eficácia), a tela mostra "sem dado".
 - **Chatbot:** a pergunta é classificada por regras, e a IA nunca escolhe a consulta nem o escopo (RN06). A Groq, opcional, só recebe um rascunho com marcadores, sem nome, matrícula, nota ou frequência. Resposta com número inventado é descartada.

@@ -38,10 +38,17 @@
 - [x] Integração contínua no GitHub rodando os testes a cada envio (`.github/workflows/testes.yml`).
 
 ## Futuro
+- [ ] Lançar a frequência por aula e dar mais peso a entregas perdidas em sequência, para pegar a evasão rápida mais cedo.
+- [ ] Revisar as faixas de XP da Jornada ou fazer a temporada anual: na operação de um semestre, quase todos chegaram a Guardião.
 - [ ] Publicar o sistema em um servidor. HTTPS (proxy Caddy) e backups já estão prontos no Docker.
 - [ ] Rodar o protocolo de teste com NVDA e TalkBack (`docs/AUDITORIA_ACESSIBILIDADE.md`).
 - [ ] Trocar as notas simuladas pelas notas reais da instituição.
 - [ ] Aplicativo para celular conectado à API.
+
+## Feito na 1.8.0 (09/12/2026)
+
+- Semestre 2026/2 refeito como operação de campo até 09/12/2026: 10 pessoas no núcleo, atendimentos que resolvem o problema do aluno, segunda chamada, 160 alunos no portal com segundo fator, Jornada diária e auditoria no relógio do sistema. Resultado: 40% Baixo, 58% Moderado, 1,4% Alto e nenhum Crítico entre os ativos; 18 evasões.
+- `python -m scripts.simulador rodar --ate AAAA-MM-DD` para rodar o semestre passo a passo até uma data.
 
 ## Feito na 1.7.0 (06/12/2026)
 
