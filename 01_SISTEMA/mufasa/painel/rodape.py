@@ -24,10 +24,10 @@ INTEGRANTES = (
     ("João Victor Lúcio Luna de Oliveira", "Scrum Master · API, segurança, LGPD e integração"),
     ("Susyanne Sanne Souza Inácio", "Product Owner · cálculo e score de risco"),
     ("Samuel Sampaio Oliveira Lima", "Banco de dados"),
-    ("Eduardo Borges Souza Rodovalho", "Assistente Mufa (chatbot)"),
+    ("Eduardo Borges Sousa Rodovalho", "Assistente Mufa (chatbot)"),
     ("Davi dos Santos Xavier Gomes", "Painel e protótipo no Figma"),
     ("Gabriel Farinha de Bastos", "Banco de dados e modelagem"),
-    ("Dérik Sousa Silva", "API e back-end"),
+    ("Derick Sousa Silva", "API e back-end"),
 )
 
 

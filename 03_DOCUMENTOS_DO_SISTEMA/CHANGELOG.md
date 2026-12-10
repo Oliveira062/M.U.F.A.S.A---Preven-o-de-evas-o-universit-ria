@@ -2,6 +2,23 @@
 
 Versão no formato MAIOR.MENOR.CORREÇÃO (ver `docs/05_EVOLUCAO_E_DIAGNOSTICO.md`, seção 5.5). A versão em uso aparece em `/saude` e em Administração → Serviços.
 
+## 1.8.0 — 09/12/2026
+
+**Semestre 2026/2 em operação de campo**
+- O semestre de demonstração foi refeito do primeiro dia de aula, 17/08, até 09/12/2026, passo a passo e sempre pela API real, com o relógio do sistema acompanhando cada momento do dia.
+- Núcleo de apoio com 10 pessoas, como a equipe de demonstração, atendendo de 8 a 13 alertas por dia, marcando retornos e realizando 426 atendimentos presenciais.
+- Atendimentos com efeito no aluno: o encaminhamento financeiro encerra o imprevisto, a orientação acadêmica e a monitoria melhoram as notas seguintes, e quem é atendido logo no começo da queda tem mais chance de mudar de rumo.
+- Segunda chamada e recuperação de nota na semana seguinte a cada prova.
+- 160 alunos usando o portal: ativam o segundo fator, consultam situação, disciplinas e Jornada, abrem "Minha semana" e pedem atendimento.
+- A rotina da Jornada do Leão roda todos os dias do semestre para todos os alunos ativos.
+- Situação em 09/12/2026, entre os 982 alunos ativos: 40% Baixo, 58% Moderado, 1,4% Alto e nenhum em Crítico. 18 evasões no semestre. Nenhum alerta sem responsável e nenhum vencido sem primeira ação.
+- Auditoria, histórico do assistente e Jornada passaram a usar o relógio do sistema; fora da simulação nada muda.
+- Novo `python -m scripts.simulador rodar --ate AAAA-MM-DD`, que roda o semestre passo a passo até a data, sem relógio acelerado.
+- `semestre_demonstracao gravar` não usa mais horários agendados (atendimentos marcados e próxima data livre) para decidir o fim da linha do tempo.
+- Na simulação pelo Docker, a API aceita mais logins por minuto da mesma rede (`LIMITE_LOGIN_IP_MINUTO`), porque todos os alunos simulados saem do mesmo endereço.
+- 314 testes automáticos.
+- Imagens Docker e scripts de início passam a usar a tag `mufasa:1.8.0`.
+
 ## 1.7.0 — 06/12/2026
 
 **Semestre de demonstração no banco principal**

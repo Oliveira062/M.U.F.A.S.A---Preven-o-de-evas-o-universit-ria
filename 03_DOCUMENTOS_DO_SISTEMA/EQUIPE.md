@@ -7,7 +7,7 @@ O MUFASA foi construído por sete integrantes, em sprints organizadas pelo Scrum
 | João Victor Lúcio Luna de Oliveira | Scrum Master. API, login, perfis, segurança, LGPD e integração das partes |
 | Susyanne Sanne Souza Inácio | Product Owner. Regras de negócio, cálculo e score de risco |
 | Samuel Sampaio Oliveira Lima | Banco de dados com os 1.000 alunos de demonstração |
-| Eduardo Borges Souza Rodovalho | Assistente Mufa (chatbot) |
+| Eduardo Borges Sousa Rodovalho | Assistente Mufa (chatbot) |
 | Davi dos Santos Xavier Gomes | Painel e protótipo no Figma |
 | Gabriel Farinha de Bastos | Banco de dados e modelagem |
-| Dérik Sousa Silva | API e back-end |
+| Derick Sousa Silva | API e back-end |

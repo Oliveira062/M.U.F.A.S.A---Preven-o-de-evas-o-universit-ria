@@ -45,6 +45,53 @@ def test_nota_parcial_combina_atividades_e_provas():
     assert calc(None, {"va1": None, "va2": None, "va3": None, "soma_atividades": 0, "qtd_atividades": 0}) is None
 
 
+def _aluno_simulado(**extra):
+    base = {"persona": "em_queda", "engajamento": 0.4, "habilidade": 6.0, "queda_em": date(2026, 10, 1),
+            "choque_ate": date(2026, 10, 30), "choque_causa": "FINANCEIRA", "evadiu_em": None, "intervencoes": 0,
+            "primeira_intervencao": None, "apoio_ate": None}
+    base.update(extra)
+    return base
+
+
+def test_atendimento_do_nucleo_resolve_imprevisto_e_reforca_o_aluno():
+    import random
+    from types import SimpleNamespace
+    from scripts import simulador as s
+    dia = date(2026, 10, 10)
+    sim = SimpleNamespace(alunos={"A1": _aluno_simulado(), "A2": _aluno_simulado(choque_causa="FAMILIAR")})
+    s.Simulacao.intervir(sim, "A1", dia, random.Random(1), "ENCAMINHAMENTO_FINANCEIRO")
+    a = sim.alunos["A1"]
+    assert a["choque_ate"] == dia
+    assert a["engajamento"] > 0.4 and a["intervencoes"] == 1 and a["apoio_ate"] == dia + timedelta(days=21)
+    s.Simulacao.intervir(sim, "A2", dia, random.Random(1), "ORIENTACAO_ACADEMICA")
+    b = sim.alunos["A2"]
+    assert b["choque_ate"] == date(2026, 10, 20)
+    assert b["habilidade"] > 6.0
+
+
+def test_segunda_chamada_refaz_prova_de_quem_faltou():
+    import random
+    from types import SimpleNamespace
+    from scripts import simulador as s
+
+    class Conexao:
+        def __init__(self):
+            self.eventos = []
+
+        def execute(self, consulta, valores=None):
+            self.eventos.append(valores)
+
+    alunos = {"A1": _aluno_simulado(engajamento=0.9, choque_ate=None, persona="engajado"),
+              "A2": _aluno_simulado(engajamento=0.0, choque_ate=None, evadiu_em=date(2026, 9, 1))}
+    matriculas = {"M1": {"id_aluno": "A1", "va1": 0.0}, "M2": {"id_aluno": "A2", "va1": 0.0}}
+    sim = SimpleNamespace(alunos=alunos, matriculas=matriculas)
+    sim.efetivo = lambda a, dia: s.Simulacao.efetivo(sim, a, dia)
+    c = Conexao()
+    mudaram = s.Simulacao.segunda_chamada(sim, c, date(2026, 10, 2), random.Random(3), "va1")
+    assert mudaram == {"M1"} and matriculas["M1"]["va1"] > 0 and matriculas["M2"]["va1"] == 0.0
+    assert c.eventos and c.eventos[0]["tipo"] == "SEGUNDA_CHAMADA"
+
+
 def test_risco_social_pesa_renda_trabalho_e_distancia():
     from scripts import simulador as s
     assert s.risco_social({}) == 0

@@ -33,7 +33,10 @@ SALARIO_MINIMO = 1621.0
 DIAS_TURMA = ((1, 3), (2, 4), (3, 5), (1, 4), (2, 5))
 DEMONSTRACAO = {f"ALU{n:04d}" for n in range(1, 11)}
 ALUNOS_CHAT = 40
-NAE_SIMULADOS = 3
+ALUNOS_PAINEL = 160
+NAE_SIMULADOS = 10
+VELOCIDADE_PASSO = 30.0
+ESPERA_RELOGIO_S = 5.5
 
 PERSONAS = {
     "engajado": {"engajamento": 0.92, "habilidade": 7.6, "frequencia": 93},
@@ -118,6 +121,10 @@ def urls() -> tuple[str, str, str]:
 
 def arquivo_credenciais() -> Path:
     return Path(os.environ.get("MUFASA_CREDENCIAIS_SIMULACAO") or RAIZ / "credenciais" / "simulacao.csv")
+
+
+def arquivo_segredos() -> Path:
+    return arquivo_credenciais().with_name("simulacao_segundo_fator.json")
 
 
 def senha_nova() -> str:
@@ -355,11 +362,11 @@ def criar_contas(c, sorteio: random.Random) -> list[list[str]]:
     candidatos = [l["login"] for l in c.execute(text(
         "SELECT login, id_aluno FROM usuarios WHERE perfil = 'ALUNO' AND ativo ORDER BY id_aluno")).mappings()
         if l["id_aluno"] not in DEMONSTRACAO]
-    for login in sorteio.sample(candidatos, min(ALUNOS_CHAT, len(candidatos))):
+    for login in sorteio.sample(candidatos, min(ALUNOS_PAINEL, len(candidatos))):
         senha = senha_nova()
         c.execute(text("UPDATE usuarios SET senha_hash = :hash, deve_trocar_senha = FALSE, termo_versao = '1.0', "
                        "termo_aceito_em = now() WHERE login = :login"), {"hash": gerar_hash(senha), "login": login})
-        contas.append([login, "ALUNO", senha, "aluno usado pelo simulador no assistente"])
+        contas.append([login, "ALUNO", senha, "aluno que usa o painel e o assistente na simulação"])
     return contas
 
 
@@ -370,6 +377,8 @@ class Equipe:
         self.chat = os.environ.get("MUFASA_CHAT_URL", "http://127.0.0.1:8001").rstrip("/") + "/api/v1/chat"
         self.http = httpx.Client(timeout=30)
         self.tokens = {}
+        arquivo = arquivo_segredos()
+        self.segredos = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
         self.zerar()
 
     def zerar(self) -> None:
@@ -377,17 +386,47 @@ class Equipe:
         self.chamadas = self.falhas = self.perguntas = self.nao_entendidas = self.esperas = 0
         self.erros = []
 
+    def _codigo(self, login: str) -> str | None:
+        from app.api import segundo_fator
+        segredo = self.segredos.get(login)
+        if not segredo:
+            return None
+        return segundo_fator.codigo_do_passo(segredo, segundo_fator.passo_atual(time.time()))
+
+    def _ativar_segundo_fator(self, login: str, token: str) -> None:
+        from app.api import segundo_fator
+        cabecalho = {"Authorization": f"Bearer {token}"}
+        r = self.http.post(f"{self.api}/conta/segundo-fator/iniciar", headers=cabecalho)
+        if r.status_code != 200:
+            self.erros.append(f"segundo fator {login}: HTTP {r.status_code}")
+            return
+        segredo = r.json()["segredo"].replace(" ", "")
+        codigo = segundo_fator.codigo_do_passo(segredo, segundo_fator.passo_atual(time.time()))
+        r = self.http.post(f"{self.api}/conta/segundo-fator/confirmar", headers=cabecalho, json={"codigo": codigo})
+        if r.status_code == 200:
+            self.segredos[login] = segredo
+            arquivo = arquivo_segredos()
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.write_text(json.dumps(self.segredos), encoding="utf-8")
+
     def _entrar(self, login: str) -> bool:
         perfil, senha = self.contas[login]
+        corpo = {"login": login, "senha": senha, "perfil": perfil}
+        codigo = self._codigo(login) if perfil == "ALUNO" else None
+        if codigo:
+            corpo["codigo"] = codigo
         try:
-            r = self.http.post(f"{self.api}/auth/token", json={"login": login, "senha": senha, "perfil": perfil})
+            r = self.http.post(f"{self.api}/auth/token", json=corpo)
         except httpx.HTTPError as erro:
             self.erros.append(f"login {login}: {erro.__class__.__name__}")
             return False
         if r.status_code != 200:
             self.erros.append(f"login {login}: HTTP {r.status_code}")
             return False
-        self.tokens[login] = r.json()["access_token"]
+        dados = r.json()
+        self.tokens[login] = dados["access_token"]
+        if dados.get("segundo_fator_pendente"):
+            self._ativar_segundo_fator(login, dados["access_token"])
         return True
 
     def chamar(self, login: str, metodo: str, caminho: str, chat: bool = False, **kw):
@@ -440,7 +479,7 @@ class Equipe:
 
 class Simulacao:
     def __init__(self, url: str):
-        self.engine = create_engine(url, hide_parameters=True, pool_pre_ping=True)
+        self.engine = create_engine(url, hide_parameters=True, pool_pre_ping=True, pool_size=8)
         with self.engine.connect() as c:
             estado = c.execute(text("SELECT * FROM simulacao_estado WHERE id = 1")).mappings().first()
         if estado is None:
@@ -458,6 +497,10 @@ class Simulacao:
             contas = {l["login"]: (l["perfil"], l["senha"]) for l in csv.DictReader(f, delimiter=";")}
         self.nae = sorted(l for l, (p, _) in contas.items() if p == "NUCLEO_APOIO")
         self.alunos_chat = sorted(l for l, (p, _) in contas.items() if p == "ALUNO")
+        with self.engine.connect() as c:
+            self.aluno_do_login = dict(c.execute(text(
+                "SELECT login, id_aluno FROM usuarios WHERE perfil = 'ALUNO' AND login = ANY(:l)"),
+                {"l": self.alunos_chat}).all())
         return contas
 
     def carregar(self) -> None:
@@ -469,6 +512,7 @@ class Simulacao:
             for a in self.alunos.values():
                 a["engajamento"] = float(a["engajamento"])
                 a["habilidade"] = float(a["habilidade"])
+                a["apoio_ate"] = None
                 a["r"] = risco_social(a)
             self.matriculas = {l["id_matricula"]: dict(l) for l in c.execute(text("""
                 SELECT s.*, m.id_turma, m.va1, m.va2, m.va3, m.nota_final, m.frequencia_pct, m.situacao
@@ -491,6 +535,8 @@ class Simulacao:
         e = a["engajamento"]
         if a["choque_ate"] is not None and a["choque_ate"] >= dia:
             e -= 0.3
+        if a.get("apoio_ate") is not None and a["apoio_ate"] >= dia:
+            e += 0.08
         return limitar(e)
 
     def evoluir(self, c, dia: date, s: random.Random) -> None:
@@ -505,8 +551,10 @@ class Simulacao:
                 alvo = 0.74 + s.gauss(0, 0.1)
             elif persona == "em_queda" and queda:
                 alvo = 0.28
+            elif persona == "oscilante" and a["intervencoes"] > 0:
+                alvo = 0.84 + s.gauss(0, 0.04)
             elif persona == "recuperacao" and (a["intervencoes"] > 0 or semana_de(dia) >= 9):
-                alvo = 0.8
+                alvo = 0.86 if a["intervencoes"] > 0 else 0.8
             elif persona == "evasao_silenciosa" and queda:
                 alvo = 0.0
             passo = 0.08 if persona == "evasao_silenciosa" and queda else 0.15
@@ -548,6 +596,8 @@ class Simulacao:
         mudaram |= self.entregas(c, dia, s)
         if dia.isoweekday() == 5 and semana in SEMANAS_VA:
             mudaram |= self.avaliacao(c, dia, s, SEMANAS_VA[semana])
+        if dia.isoweekday() == 5 and semana - 1 in SEMANAS_VA:
+            mudaram |= self.segunda_chamada(c, dia, s, SEMANAS_VA[semana - 1])
         if dia == self.fim:
             mudaram |= self.notas_finais(c, dia)
         lancar = dia == self.fim or (dia.isoweekday() == 5 and semana >= SEMANA_PRIMEIRA_FREQUENCIA)
@@ -613,6 +663,27 @@ class Simulacao:
         evento(c, dia, "AVALIACAO", f"{coluna.upper()} lançada em todas as turmas ({faltas} ausências na prova).")
         return mudaram
 
+    def segunda_chamada(self, c, dia: date, s: random.Random, coluna: str) -> set:
+        mudaram, feitas, recuperadas = set(), 0, 0
+        for k, m in self.matriculas.items():
+            a = self.alunos[m["id_aluno"]]
+            e = self.efetivo(a, dia)
+            if e <= 0 or m[coluna] is None:
+                continue
+            if m[coluna] == 0.0 and s.random() < 0.55 + 0.4 * e:
+                m[coluna] = round(limitar(s.gauss(a["habilidade"] * (0.72 + 0.33 * e), 1.2), 0, 10), 2)
+                feitas += 1
+                mudaram.add(k)
+            elif 0 < m[coluna] < 6 and a["intervencoes"] > 0 and s.random() < 0.7:
+                nova = limitar(s.gauss(a["habilidade"] * (0.78 + 0.3 * e) + 0.4, 1.0), 0, 10)
+                if nova > m[coluna]:
+                    m[coluna] = round(min(nova, 8.5), 2)
+                    recuperadas += 1
+                    mudaram.add(k)
+        evento(c, dia, "SEGUNDA_CHAMADA", f"Segunda chamada da {coluna.upper()}: {feitas} prova(s) refeitas por quem "
+                                          f"faltou e {recuperadas} recuperação(ões) de nota para alunos acompanhados.")
+        return mudaram
+
     def nota_parcial(self, m: dict) -> float | None:
         vas = [m[k] for k in ("va1", "va2", "va3") if m[k] is not None]
         atividades = m["soma_atividades"] / m["qtd_atividades"] if m["qtd_atividades"] else None
@@ -676,23 +747,29 @@ class Simulacao:
     def salvar_alunos(self, c) -> None:
         c.execute(text("UPDATE simulacao_alunos SET engajamento = :engajamento, choque_ate = :choque_ate, "
                        "choque_causa = :choque_causa, evadiu_em = :evadiu_em, intervencoes = :intervencoes, "
-                       "primeira_intervencao = :primeira_intervencao, persona = :persona, queda_em = :queda_em "
-                       "WHERE id_aluno = :id_aluno"),
+                       "primeira_intervencao = :primeira_intervencao, persona = :persona, queda_em = :queda_em, "
+                       "habilidade = :habilidade WHERE id_aluno = :id_aluno"),
                   [{k: a[k] for k in ("id_aluno", "engajamento", "choque_ate", "choque_causa", "evadiu_em",
-                                      "intervencoes", "primeira_intervencao", "persona", "queda_em")}
+                                      "intervencoes", "primeira_intervencao", "persona", "queda_em", "habilidade")}
                    for a in self.alunos.values()])
 
-    def intervir(self, id_aluno: str, dia: date, s: random.Random) -> None:
+    def intervir(self, id_aluno: str, dia: date, s: random.Random, tipo: str = "CONVERSA") -> None:
         a = self.alunos[id_aluno]
         a["intervencoes"] += 1
         a["primeira_intervencao"] = a["primeira_intervencao"] or dia
         if a["evadiu_em"] is not None:
             return
-        recente = a["queda_em"] is not None and 0 <= (dia - a["queda_em"]).days <= 14
-        a["engajamento"] = round(limitar(a["engajamento"] + (0.2 if recente else 0.12)), 3)
+        recente = a["queda_em"] is not None and 0 <= (dia - a["queda_em"]).days <= 21
+        a["engajamento"] = round(limitar(a["engajamento"] + (0.24 if recente else 0.16)), 3)
+        a["apoio_ate"] = dia + timedelta(days=21)
         if a["choque_ate"] is not None and a["choque_ate"] > dia:
-            a["choque_ate"] = max(dia, a["choque_ate"] - timedelta(days=7))
-        if a["persona"] in ("evasao_silenciosa", "em_queda") and s.random() < (0.6 if recente else 0.4):
+            if tipo == "ENCAMINHAMENTO_FINANCEIRO" or a["choque_causa"] in ("TRANSPORTE", "SAUDE"):
+                a["choque_ate"] = dia
+            else:
+                a["choque_ate"] = max(dia, a["choque_ate"] - timedelta(days=10))
+        if tipo in ("ORIENTACAO_ACADEMICA", "OUTRO", "ATENDIMENTO"):
+            a["habilidade"] = round(min(9.5, a["habilidade"] + s.uniform(0.25, 0.6)), 2)
+        if a["persona"] in ("evasao_silenciosa", "em_queda") and s.random() < (0.8 if recente else 0.6):
             a["persona"], a["queda_em"] = "recuperacao", None
 
     def trabalho_da_equipe(self, c, dia: date) -> None:
@@ -708,8 +785,10 @@ class Simulacao:
                 evento(c, dia, "TETO", f"{corpo['sem_capacidade']} alerta(s) ficaram sem responsável: todos no núcleo "
                                        f"estão no teto de {corpo['teto']} alertas abertos.")
         self.redistribuir_vencidos(c, dia, agora)
+        self.atendimentos_marcados(c, dia, s)
         for login in self.nae:
             self.atender(c, login, dia, s)
+        self.movimento_alunos(c, dia, s)
         self.conversar(dia, s)
 
     def redistribuir_vencidos(self, c, dia: date, agora: datetime) -> None:
@@ -739,7 +818,7 @@ class Simulacao:
         if id_usuario is None or s.random() < 0.05:
             return
         self.equipe.chamar(login, "GET", "/alertas", params={"limite": 50})
-        capacidade = s.randint(6, 10)
+        capacidade = s.randint(8, 13)
         fila = c.execute(text("""
             SELECT a.id_alerta, a.id_aluno, a.nivel, a.tipo, a.primeira_acao_em, a.prazo_em,
                    count(e.id_evento) FILTER (WHERE e.tipo = 'ACAO') AS acoes,
@@ -797,12 +876,89 @@ class Simulacao:
             tipo, texto = "ENCAMINHAMENTO_FINANCEIRO", "Encaminhado ao setor financeiro para avaliar auxílio."
         elif alerta["acoes"] == 0:
             tipo, texto = "CONVERSA", "Conversa de acolhimento com o aluno sobre frequência e entregas."
+        elif causa == "ACADEMICA" and s.random() < 0.5:
+            tipo, texto = "OUTRO", "Encaminhado à monitoria da disciplina, com horário semanal combinado."
         else:
             tipo, texto = "ORIENTACAO_ACADEMICA", "Plano de estudo combinado e acompanhamento das próximas entregas."
         r = self.equipe.chamar(login, "POST", f"/alertas/{alerta['id_alerta']}/acoes",
                                json={"tipo_acao": tipo, "descricao": texto, "visivel_aluno": False})
         if r is not None and r.status_code == 201 and sucesso:
-            self.intervir(alerta["id_aluno"], dia, s)
+            self.intervir(alerta["id_aluno"], dia, s, tipo)
+            if tipo in ("CONVERSA", "ORIENTACAO_ACADEMICA") and s.random() < 0.45:
+                self.marcar_retorno(login, alerta["id_aluno"], dia, s)
+
+    def marcar_retorno(self, login: str, id_aluno: str, dia: date, s: random.Random) -> None:
+        alvo = dia + timedelta(days=s.randint(2, 6))
+        while alvo.isoweekday() > 5:
+            alvo += timedelta(days=1)
+        inicio = momento(alvo, s.choice((9, 10, 14, 15, 16))) + timedelta(minutes=s.choice((0, 30)))
+        self.equipe.chamar(login, "POST", "/agendamentos",
+                           json={"matricula": id_aluno, "inicio": inicio.isoformat(),
+                                 "motivo_excecao": "Retorno combinado no atendimento do alerta em aberto."})
+
+    def atendimentos_marcados(self, c, dia: date, s: random.Random) -> None:
+        agora = momento(dia, 14)
+        marcados = c.execute(text("""
+            SELECT g.id_agendamento, g.id_aluno, g.inicio,
+                   (SELECT u.login FROM alertas a JOIN usuarios u ON u.id_usuario = a.id_responsavel
+                     WHERE a.id_aluno = g.id_aluno AND a.situacao <> 'ENCERRADO'
+                     ORDER BY a.criado_em DESC LIMIT 1) AS quem
+              FROM agendamentos g
+             WHERE g.situacao = 'MARCADO' AND g.inicio < :agora
+             ORDER BY g.inicio
+        """), {"agora": agora}).mappings().all()
+        realizados = cancelados = 0
+        for g in marcados:
+            a = self.alunos.get(g["id_aluno"])
+            login = g["quem"] if g["quem"] in self.nae else "sim.coordenacao"
+            if a is None:
+                continue
+            evadiu = a["evadiu_em"] is not None and a["evadiu_em"] <= dia
+            compareceu = not evadiu and s.random() < 0.62 + 0.35 * self.efetivo(a, dia)
+            r = self.equipe.chamar(login, "PATCH", f"/agendamentos/{g['id_agendamento']}",
+                                   json={"situacao": "REALIZADO" if compareceu else "CANCELADO"})
+            if r is not None and r.status_code == 200:
+                if compareceu:
+                    realizados += 1
+                    self.intervir(g["id_aluno"], dia, s, "ATENDIMENTO")
+                else:
+                    cancelados += 1
+        if realizados or cancelados:
+            evento(c, dia, "ATENDIMENTOS", f"Núcleo realizou {realizados} atendimento(s) marcado(s); "
+                                           f"{cancelados} não compareceram e foram remarcados ou encerrados.")
+
+    def movimento_alunos(self, c, dia: date, s: random.Random) -> None:
+        entraram = pediram = 0
+        for login in self.alunos_chat:
+            id_aluno = self.aluno_do_login.get(login)
+            a = self.alunos.get(id_aluno)
+            if a is None or (a["evadiu_em"] is not None and a["evadiu_em"] <= dia):
+                continue
+            e = self.efetivo(a, dia)
+            if s.random() > 0.12 + 0.38 * e:
+                continue
+            entraram += 1
+            self.equipe.chamar(login, "GET", "/conta/notificacoes")
+            self.equipe.chamar(login, "GET", "/aluno/situacao")
+            if s.random() < 0.7:
+                self.equipe.chamar(login, "GET", "/aluno/jornada")
+            if dia.isoweekday() == 1 and s.random() < 0.3 + 0.5 * e:
+                self.equipe.chamar(login, "POST", "/aluno/jornada/semana")
+            if s.random() < 0.35:
+                self.equipe.chamar(login, "GET", "/aluno/disciplinas")
+            if s.random() < 0.15:
+                self.equipe.chamar(login, "GET", "/aluno/acompanhamento")
+            precisa = (a["choque_ate"] is not None and a["choque_ate"] >= dia) or e < 0.55
+            if precisa and s.random() < 0.06:
+                alvo = dia + timedelta(days=s.randint(1, 5))
+                while alvo.isoweekday() > 5:
+                    alvo += timedelta(days=1)
+                inicio = momento(alvo, s.choice((9, 10, 11, 14, 15, 16)))
+                r = self.equipe.chamar(login, "POST", "/agendamentos", json={"inicio": inicio.isoformat()})
+                if r is not None and r.status_code == 201:
+                    pediram += 1
+        if entraram:
+            evento(c, dia, "ACESSOS", f"{entraram} aluno(s) entraram no painel; {pediram} pediram atendimento ao núcleo.")
 
     def encerrar(self, login, id_alerta, desfecho, causa, contato, canal, texto) -> None:
         self.equipe.chamar(login, "POST", f"/alertas/{id_alerta}/encerramento",
@@ -844,10 +1000,80 @@ class Simulacao:
         for erro in sorted(set(self.equipe.erros))[:5]:
             evento(c, dia, "FALHA", f"Falha na chamada da equipe simulada: {erro}")
         self.equipe.zerar()
+        self.jornada_do_dia(dia)
         n = dados["niveis"]
         falar(f"{dia:%d/%m/%Y} fechado: Crítico {n['CRITICO']} · Alto {n['ALTO']} · Moderado {n['MODERADO']} · "
               f"Baixo {n['BAIXO']} | alertas abertos {dados['alertas']['abertos']} · vencidos "
               f"{dados['alertas']['vencidos']} | evadidos {dados['evadidos']}")
+
+    def jornada_do_dia(self, dia: date) -> None:
+        from app.jornada import diaria
+        with self.engine.connect() as c:
+            p = dict(c.execute(text("SELECT chave, valor FROM parametros WHERE chave IN "
+                                    "('FREQUENCIA_MINIMA', 'MINIMO_GRUPO')")).all())
+        from concurrent.futures import ThreadPoolExecutor
+        from app.jornada import servico
+        minima, grupo = float(p.get("FREQUENCIA_MINIMA", 75)), int(p.get("MINIMO_GRUPO", 5))
+        with self.engine.begin() as c:
+            if c.execute(diaria.REIVINDICAR, {"dia": dia}).scalar() is None:
+                return
+            alunos = list(c.execute(diaria.ALUNOS).scalars())
+
+        def um(id_aluno: str) -> int:
+            try:
+                with self.engine.begin() as c:
+                    sinc = servico.sincronizar(c, id_aluno, dia, minima, grupo)
+                    return diaria.avisos_do_aluno(c, id_aluno, sinc, dia, momento(dia, 22))
+            except Exception as erro:
+                falar(f"jornada de {id_aluno} em {dia:%d/%m} falhou: {erro.__class__.__name__}")
+                return 0
+
+        with ThreadPoolExecutor(max_workers=6) as grupo_threads:
+            lembretes = sum(grupo_threads.map(um, alunos))
+        with self.engine.begin() as c:
+            c.execute(diaria.CONCLUIR, {"dia": dia, "alunos": len(alunos), "lembretes": lembretes,
+                                        "agora": momento(dia, 22)})
+
+    def posicionar(self, passo: datetime) -> None:
+        from app import relogio
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE simulacao_relogio SET inicio_real = now(), inicio_simulado = :p, "
+                           "velocidade = :v, pausado_em = NULL, atualizado_em = now() WHERE id = 1"),
+                      {"p": passo, "v": VELOCIDADE_PASSO})
+        relogio.esquecer()
+        time.sleep(ESPERA_RELOGIO_S)
+
+    def rodar_direto(self, ate: date) -> int:
+        from app import relogio
+        relogio.registrar_fonte(self.engine)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE simulacao_estado SET situacao = 'RODANDO', atualizado_em = now() WHERE id = 1"))
+        falar(f"simulação passo a passo até {ate:%d/%m/%Y}. Ctrl+C encerra com segurança.")
+        while not PARAR["pedido"]:
+            with self.engine.connect() as c:
+                passo = c.execute(text("SELECT proximo_passo FROM simulacao_estado WHERE id = 1")).scalar()
+            local = passo.astimezone(FUSO)
+            if local.date() > min(ate, self.fim):
+                with self.engine.begin() as c:
+                    c.execute(text("UPDATE simulacao_relogio SET inicio_simulado = :p, inicio_real = now(), "
+                                   "pausado_em = now(), atualizado_em = now() WHERE id = 1"),
+                              {"p": momento(min(ate, self.fim), 23)})
+                if ate >= self.fim:
+                    return self.concluir()
+                caminho = salvar_relatorio(self.engine)
+                falar(f"simulação parada em {ate:%d/%m/%Y}. Relatório parcial em {caminho}")
+                return 0
+            util = local.date().isoweekday() <= 5
+            if util or local.hour == HORAS_PASSO[2]:
+                self.posicionar(passo)
+                self.executar(passo, 0.0)
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE simulacao_estado SET proximo_passo = :p, atualizado_em = now() WHERE id = 1"),
+                          {"p": proximo(passo)})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE simulacao_relogio SET pausado_em = now() WHERE id = 1 AND pausado_em IS NULL"))
+        falar("simulação interrompida. Rode de novo para continuar de onde parou.")
+        return 0
 
     def executar(self, passo: datetime, atraso_s: float) -> None:
         local = passo.astimezone(FUSO)
@@ -975,6 +1201,8 @@ def main() -> int:
     r = sub.add_parser("rodar", help="roda o semestre no relógio acelerado")
     r.add_argument("--velocidade", type=float, default=None, help="segundos simulados por segundo real (1440 = 1 dia/min)")
     r.add_argument("--preparar-se-preciso", action="store_true")
+    r.add_argument("--ate", type=date.fromisoformat, default=None,
+                   help="roda passo a passo, sem relógio acelerado, até esta data (AAAA-MM-DD)")
     sub.add_parser("pausar")
     sub.add_parser("retomar")
     sub.add_parser("estado")
@@ -1000,6 +1228,8 @@ def main() -> int:
                                      if os.environ.get("SIMULACAO_VELOCIDADE") else None)
     for sinal in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sinal, lambda *_: PARAR.update(pedido=True))
+    if args.ate:
+        return Simulacao(url).rodar_direto(args.ate)
     return Simulacao(url).rodar(velocidade)
 
 

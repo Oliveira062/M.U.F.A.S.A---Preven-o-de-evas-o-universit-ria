@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.engine import Connection
 
+from app import relogio
 from app.chatbot import consultas_chat as sql
 from app.chatbot.config_chat import obter_configuracao_chat
 
@@ -20,7 +21,7 @@ AVISO_ENCERRAMENTO = ("Sua conversa anterior foi encerrada depois de 2 horas sem
 
 
 def agora() -> datetime:
-    return datetime.now(timezone.utc)
+    return relogio.agora()
 
 
 def _como_datetime(valor) -> datetime | None:
